@@ -1,0 +1,46 @@
+services:
+  mongo:
+    image: mongo:8
+    command: ["--wiredTigerCacheSizeGB", "1"]
+    ports: ["27017:27017"]
+    cpus: 2
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    cpus: 1
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    ports: ["8080:8080", "9090:9090"]
+    cpus: 2
+    mem_limit: 1g
+    depends_on:
+      mongo: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: ecom
+      REDIS_ADDR: redis:6379
+      HTTP_ADDR: ":8080"
+      GRPC_ADDR: ":9090"
+      OPT_SESSION_CACHE: "${OPT_SESSION_CACHE:-0}"
+      OPT_QUERY_CACHE: "${OPT_QUERY_CACHE:-0}"
+      OPT_VOUCHER: "${OPT_VOUCHER:-basic}"
+    healthcheck:
+      test: ["CMD", "/app/server", "-healthcheck"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
