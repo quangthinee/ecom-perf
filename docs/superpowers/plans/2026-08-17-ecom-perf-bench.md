@@ -16,6 +16,7 @@
 
 - Máy chạy bench: **Apple M4 Pro, 12 core, 24 GB RAM**, macOS Darwin 25.5.0, Docker Desktop (compose v2.34). Con số này **phải** xuất hiện trong report — không có nó thì kết quả không tái lập được.
 - Giới hạn container (đặt ở Plan 1): `api` 2 cpu / 1g · `mongo` 2 cpu / 2g · `redis` 1 cpu / 512m. k6 dùng phần còn lại.
+- **Cổng host nằm ở dải riêng** vì máy này chạy sẵn stack `cxg-infra` chiếm 8080 và 6379: api HTTP `18080`, api gRPC `19090`, mongo `37017`, redis `16379`. Mọi `BASE_URL` mặc định là `http://localhost:18080`, `GRPC_ADDR` mặc định là `localhost:19090`. Cổng trong container giữ chuẩn nên `docker compose exec` vẫn dùng lệnh bình thường.
 - Tải theo đúng đề: chủ đề #1, #3, #4 = **1000 VUs / 20.000 iterations**; chủ đề #2 và #5 = **500 VUs / 20.000 iterations**.
 - Executor thống nhất: `shared-iterations`, `maxDuration: '15m'`. Dùng chung một executor cho HTTP lẫn gRPC là điều kiện để chủ đề #2 so sánh 1:1.
 - Warm-up trước mỗi lần đo: 30 giây / 100 VUs, **kết quả bị bỏ**.
@@ -136,7 +137,7 @@ export const options = {
   scenarios: { smoke: { executor: 'shared-iterations', vus: 5, iterations: 20 } },
 }
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8080'
+const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
 export default function () {
   const res = http.get(`${BASE}/api/products?categoryId=${pickCategory()}&limit=20`)
@@ -277,7 +278,7 @@ import { pickCategory } from './lib/data.js'
 // KHÔNG gửi Authorization — auth là biến của chủ đề #3, phải loại khỏi đây.
 export const options = sharedIterations(1000, 20000)
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8080'
+const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
 export default function () {
   const res = http.get(
@@ -365,7 +366,7 @@ import { sharedIterations } from './lib/options.js'
 // Chủ đề #2 nhánh HTTP: 500 CCR / 20k request, limit=1000.
 export const options = sharedIterations(500, 20000)
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8080'
+const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
 export default function () {
   const res = http.get(`${BASE}/api/products?limit=1000`, {
@@ -388,7 +389,7 @@ import { sharedIterations } from './lib/options.js'
 // Chủ đề #2 nhánh gRPC: cùng 500 CCR / 20k iterations, cùng limit=1000.
 export const options = sharedIterations(500, 20000)
 
-const ADDR = __ENV.GRPC_ADDR || 'localhost:9090'
+const ADDR = __ENV.GRPC_ADDR || 'localhost:19090'
 
 const client = new grpc.Client()
 client.load(['../../proto'], 'catalog.proto')
@@ -472,7 +473,7 @@ import { pickCategory, uniqueToken } from './lib/data.js'
 // (Cơ bản) so với một lần GET Redis (Cải tiến).
 export const options = sharedIterations(1000, 20000)
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8080'
+const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
 export default function () {
   const res = http.get(
@@ -499,7 +500,7 @@ import { pickCategory, uniqueToken } from './lib/data.js'
 // bằng số danh mục — điểm này phải được nêu rõ trong report.
 export const options = sharedIterations(1000, 20000)
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8080'
+const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
 export default function () {
   const res = http.get(
@@ -593,7 +594,7 @@ import { uniqueToken } from './lib/data.js'
 // hiện tượng oversell của chế độ Cơ bản không bao giờ lộ ra.
 export const options = sharedIterations(500, 20000)
 
-const BASE = __ENV.BASE_URL || 'http://localhost:8080'
+const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
 export default function () {
   const res = http.post(

@@ -16,9 +16,10 @@
 - Go version floor: `go 1.24`
 - MongoDB driver: **v2** (`go.mongodb.org/mongo-driver/v2`). Lưu ý v2 khác v1: `mongo.Connect(opts)` không nhận `ctx`; `primitive.ObjectID` đã đổi thành `bson.ObjectID`; `bson.NewObjectID()`.
 - Database name: `ecom` (production), `ecom_test` (test).
-- Mọi test cần Mongo/Redis đều chạy với `MONGO_URI=mongodb://localhost:27017` và `REDIS_ADDR=localhost:6379` do `make up` cung cấp. Test nào không thấy service thì `t.Skip`.
+- Mọi test cần Mongo/Redis đều chạy với `MONGO_URI=mongodb://localhost:37017` và `REDIS_ADDR=localhost:16379` do `make up` cung cấp. Test nào không thấy service thì `t.Skip`.
 - Feature flag đọc từ env, giá trị hợp lệ: `OPT_SESSION_CACHE=0|1`, `OPT_QUERY_CACHE=0|1`, `OPT_VOUCHER=basic|slot`.
 - Giới hạn tài nguyên trong `docker-compose.yml`: `api` 2 cpu / 1g, `mongo` 2 cpu / 2g, `redis` 1 cpu / 512m. Máy có 12 core nên k6 trên host luôn dư tài nguyên, không bao giờ là nút thắt.
+- **Cổng host phải nằm ở dải riêng, không dùng cổng mặc định.** Máy này đang chạy sẵn stack `cxg-infra` chiếm 8080 (proxy) và 6379 (redis). Nếu ta bind cổng mặc định thì `api` và `redis` không lên được, và tệ hơn — `testsupport.Redis(t)` gọi `FLUSHDB` sẽ nối nhầm vào Redis của stack kia và **xoá dữ liệu của họ**. Vì vậy: host `18080`→api HTTP, `19090`→api gRPC, `37017`→mongo, `16379`→redis. **Cổng bên trong container giữ nguyên chuẩn** (8080/9090/27017/6379), chỉ phần publish ra host đổi; do đó env nội bộ vẫn là `mongodb://mongo:27017` và `redis:6379`, còn default phía host trong `config.Load()` là `mongodb://localhost:37017` và `localhost:16379`.
 - Mã voucher dùng xuyên suốt: `DEALHOT90`, `discountPercent: 90`, số lượng 500.
 - Commit sau mỗi task, message tiếng Việt, prefix `feat:` / `test:` / `chore:`.
 
@@ -167,7 +168,7 @@ services:
   mongo:
     image: mongo:8
     command: ["--wiredTigerCacheSizeGB", "1"]
-    ports: ["27017:27017"]
+    ports: ["37017:27017"]
     cpus: 2
     mem_limit: 2g
     healthcheck:
@@ -178,7 +179,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["16379:6379"]
     cpus: 1
     mem_limit: 512m
     healthcheck:
@@ -189,7 +190,7 @@ services:
 
   api:
     build: .
-    ports: ["8080:8080", "9090:9090"]
+    ports: ["18080:8080", "19090:9090"]
     cpus: 2
     mem_limit: 1g
     depends_on:
@@ -296,7 +297,7 @@ Run:
 ```bash
 make up
 sleep 15
-curl -s localhost:8080/healthz
+curl -s localhost:18080/healthz
 docker compose ps
 ```
 Expected: in ra `{"status":"ok"}`, cả 3 service `healthy`.
@@ -411,9 +412,9 @@ type Config struct {
 
 func Load() (Config, error) {
 	c := Config{
-		MongoURI:     env("MONGO_URI", "mongodb://localhost:27017"),
+		MongoURI:     env("MONGO_URI", "mongodb://localhost:37017"),
 		MongoDB:      env("MONGO_DB", "ecom"),
-		RedisAddr:    env("REDIS_ADDR", "localhost:6379"),
+		RedisAddr:    env("REDIS_ADDR", "localhost:16379"),
 		HTTPAddr:     env("HTTP_ADDR", ":8080"),
 		GRPCAddr:     env("GRPC_ADDR", ":9090"),
 		SessionCache: env("OPT_SESSION_CACHE", "0") == "1",
@@ -707,7 +708,7 @@ func env(k, def string) string {
 func Store(t *testing.T) *repo.Store {
 	t.Helper()
 	ctx := context.Background()
-	s, err := repo.Connect(ctx, env("MONGO_URI", "mongodb://localhost:27017"), "ecom_test")
+	s, err := repo.Connect(ctx, env("MONGO_URI", "mongodb://localhost:37017"), "ecom_test")
 	if err != nil {
 		t.Skipf("bỏ qua: không kết nối được Mongo (%v). Chạy `make infra` trước.", err)
 	}
@@ -724,7 +725,7 @@ func Store(t *testing.T) *repo.Store {
 func Redis(t *testing.T) *redis.Client {
 	t.Helper()
 	ctx := context.Background()
-	rdb, err := cache.Connect(ctx, env("REDIS_ADDR", "localhost:6379"))
+	rdb, err := cache.Connect(ctx, env("REDIS_ADDR", "localhost:16379"))
 	if err != nil {
 		t.Skipf("bỏ qua: không kết nối được Redis (%v). Chạy `make infra` trước.", err)
 	}
@@ -1862,9 +1863,9 @@ Expected: PASS toàn bộ.
 Run:
 ```bash
 make up && sleep 15
-curl -s "localhost:8080/api/categories" | head -c 200; echo
-CAT=$(curl -s localhost:8080/api/categories | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
-curl -s "localhost:8080/api/products?categoryId=$CAT&limit=3" | head -c 300; echo
+curl -s "localhost:18080/api/categories" | head -c 200; echo
+CAT=$(curl -s localhost:18080/api/categories | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')
+curl -s "localhost:18080/api/products?categoryId=$CAT&limit=3" | head -c 300; echo
 ```
 Expected: trả JSON danh mục và đúng 3 sản phẩm của danh mục đó.
 
@@ -2467,14 +2468,14 @@ Run:
 ```bash
 OPT_SESSION_CACHE=0 docker compose up -d --force-recreate api && sleep 12
 docker compose logs api | grep "chủ đề #3"
-TOK=$(curl -s -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+TOK=$(curl -s -X POST localhost:18080/api/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"user000001@example.com"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
 docker compose exec -T redis redis-cli KEYS 'sess:*' | wc -l   # muốn 0
-curl -s -o /dev/null -H "Authorization: Bearer $TOK" localhost:8080/api/products
+curl -s -o /dev/null -H "Authorization: Bearer $TOK" localhost:18080/api/products
 docker compose exec -T redis redis-cli KEYS 'sess:*' | wc -l   # vẫn muốn 0
 
 OPT_SESSION_CACHE=1 docker compose up -d --force-recreate api && sleep 12
-curl -s -o /dev/null -H "Authorization: Bearer $TOK" localhost:8080/api/products
+curl -s -o /dev/null -H "Authorization: Bearer $TOK" localhost:18080/api/products
 docker compose exec -T redis redis-cli KEYS 'sess:*' | wc -l   # muốn 1
 ```
 Expected: 0 / 0 / 1 đúng như chú thích.
@@ -2773,8 +2774,8 @@ Run:
 ```bash
 OPT_QUERY_CACHE=1 docker compose up -d --force-recreate api && sleep 12
 docker compose exec -T redis redis-cli FLUSHALL
-CAT=$(curl -s localhost:8080/api/categories | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])')
-curl -s -o /dev/null "localhost:8080/api/products?categoryId=$CAT&offset=0&limit=100"
+CAT=$(curl -s localhost:18080/api/categories | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])')
+curl -s -o /dev/null "localhost:18080/api/products?categoryId=$CAT&offset=0&limit=100"
 docker compose exec -T redis redis-cli KEYS 'products:*'
 ```
 Expected: in ra đúng một key `products:cat=<hex>:offset=0:limit=100`.
@@ -4648,7 +4649,7 @@ import (
   "google.golang.org/grpc"; "google.golang.org/grpc/credentials/insecure"
 )
 func main() {
-  conn, err := grpc.NewClient("localhost:9090", grpc.WithTransportCredentials(insecure.NewCredentials()))
+  conn, err := grpc.NewClient("localhost:19090", grpc.WithTransportCredentials(insecure.NewCredentials()))
   if err != nil { log.Fatal(err) }
   defer conn.Close()
   res, err := pb.NewCatalogClient(conn).ListProducts(context.Background(), &pb.ListProductsRequest{Limit: 1000})
@@ -4698,7 +4699,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': 'http://localhost:18080' },
   },
 })
 ```
