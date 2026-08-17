@@ -14,6 +14,18 @@ func TestLoadDefaults(t *testing.T) {
 	if c.MongoDB != "ecom" {
 		t.Errorf("MongoDB = %q, muốn ecom", c.MongoDB)
 	}
+	if c.MongoURI != "mongodb://localhost:37017" {
+		t.Errorf("MongoURI = %q, muốn mongodb://localhost:37017", c.MongoURI)
+	}
+	if c.RedisAddr != "localhost:16379" {
+		t.Errorf("RedisAddr = %q, muốn localhost:16379", c.RedisAddr)
+	}
+	if c.HTTPAddr != ":8080" {
+		t.Errorf("HTTPAddr = %q, muốn :8080", c.HTTPAddr)
+	}
+	if c.GRPCAddr != ":9090" {
+		t.Errorf("GRPCAddr = %q, muốn :9090", c.GRPCAddr)
+	}
 	if c.SessionCache || c.QueryCache {
 		t.Error("mặc định cả hai cache phải tắt")
 	}
@@ -43,5 +55,19 @@ func TestLoadRejectsUnknownVoucherMode(t *testing.T) {
 	t.Setenv("OPT_VOUCHER", "turbo")
 	if _, err := config.Load(); err == nil {
 		t.Fatal("muốn lỗi khi OPT_VOUCHER không hợp lệ")
+	}
+}
+
+func TestLoadRejectsInvalidSessionCache(t *testing.T) {
+	t.Setenv("OPT_SESSION_CACHE", "true")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("muốn lỗi khi OPT_SESSION_CACHE không hợp lệ")
+	}
+}
+
+func TestLoadRejectsInvalidQueryCache(t *testing.T) {
+	t.Setenv("OPT_QUERY_CACHE", "yes")
+	if _, err := config.Load(); err == nil {
+		t.Fatal("muốn lỗi khi OPT_QUERY_CACHE không hợp lệ")
 	}
 }

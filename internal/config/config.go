@@ -23,14 +23,26 @@ type Config struct {
 }
 
 func Load() (Config, error) {
+	sessionCacheVal := env("OPT_SESSION_CACHE", "0")
+	if sessionCacheVal != "0" && sessionCacheVal != "1" {
+		return Config{}, fmt.Errorf("OPT_SESSION_CACHE=%q không hợp lệ, chỉ nhận %q hoặc %q",
+			sessionCacheVal, "0", "1")
+	}
+
+	queryCacheVal := env("OPT_QUERY_CACHE", "0")
+	if queryCacheVal != "0" && queryCacheVal != "1" {
+		return Config{}, fmt.Errorf("OPT_QUERY_CACHE=%q không hợp lệ, chỉ nhận %q hoặc %q",
+			queryCacheVal, "0", "1")
+	}
+
 	c := Config{
 		MongoURI:     env("MONGO_URI", "mongodb://localhost:37017"),
 		MongoDB:      env("MONGO_DB", "ecom"),
 		RedisAddr:    env("REDIS_ADDR", "localhost:16379"),
 		HTTPAddr:     env("HTTP_ADDR", ":8080"),
 		GRPCAddr:     env("GRPC_ADDR", ":9090"),
-		SessionCache: env("OPT_SESSION_CACHE", "0") == "1",
-		QueryCache:   env("OPT_QUERY_CACHE", "0") == "1",
+		SessionCache: sessionCacheVal == "1",
+		QueryCache:   queryCacheVal == "1",
 		VoucherMode:  env("OPT_VOUCHER", VoucherBasic),
 	}
 	if c.VoucherMode != VoucherBasic && c.VoucherMode != VoucherSlot {
