@@ -2,6 +2,7 @@ package testsupport
 
 import (
 	"context"
+	"net"
 	"os"
 	"testing"
 
@@ -9,6 +10,20 @@ import (
 	"github.com/quangthine/ecom-perf/internal/repo"
 	"github.com/redis/go-redis/v9"
 )
+
+// forbiddenRedisPort là cổng Redis của stack cxg-infra không liên quan trên
+// máy này. testsupport.Redis gọi FLUSHDB nên tuyệt đối không được trỏ vào đó.
+const forbiddenRedisPort = "6379"
+
+// isForbiddenRedisAddr báo true nếu addr trỏ tới cổng Redis của cxg-infra
+// (6379) thay vì cổng riêng của ecom-perf (16379).
+func isForbiddenRedisAddr(addr string) bool {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	return port == forbiddenRedisPort
+}
 
 func env(k, def string) string {
 	if v := os.Getenv(k); v != "" {
@@ -25,29 +40,34 @@ func Store(t *testing.T) *repo.Store {
 	if err != nil {
 		t.Skipf("bỏ qua: không kết nối được Mongo (%v). Chạy `make infra` trước.", err)
 	}
-	if err := s.DB.Drop(ctx); err != nil {
-		t.Fatalf("drop db: %v", err)
-	}
 	t.Cleanup(func() {
 		_ = s.DB.Drop(ctx)
 		_ = s.Close(ctx)
 	})
+	if err := s.DB.Drop(ctx); err != nil {
+		t.Fatalf("drop db: %v", err)
+	}
 	return s
 }
 
 func Redis(t *testing.T) *redis.Client {
 	t.Helper()
+	addr := env("REDIS_ADDR", "localhost:16379")
+	if isForbiddenRedisAddr(addr) {
+		t.Fatalf("từ chối kết nối tới %q: cổng 6379 thuộc Redis của dự án khác (cxg-infra), "+
+			"trong khi helper này gọi FLUSHDB. Dùng localhost:16379 (cổng riêng của ecom-perf).", addr)
+	}
 	ctx := context.Background()
-	rdb, err := cache.Connect(ctx, env("REDIS_ADDR", "localhost:16379"))
+	rdb, err := cache.Connect(ctx, addr)
 	if err != nil {
 		t.Skipf("bỏ qua: không kết nối được Redis (%v). Chạy `make infra` trước.", err)
-	}
-	if err := rdb.FlushDB(ctx).Err(); err != nil {
-		t.Fatalf("flushdb: %v", err)
 	}
 	t.Cleanup(func() {
 		_ = rdb.FlushDB(ctx).Err()
 		_ = rdb.Close()
 	})
+	if err := rdb.FlushDB(ctx).Err(); err != nil {
+		t.Fatalf("flushdb: %v", err)
+	}
 	return rdb
 }
