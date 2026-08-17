@@ -1,0 +1,48 @@
+package config
+
+import (
+	"fmt"
+	"os"
+)
+
+const (
+	VoucherBasic = "basic"
+	VoucherSlot  = "slot"
+)
+
+type Config struct {
+	MongoURI  string
+	MongoDB   string
+	RedisAddr string
+	HTTPAddr  string
+	GRPCAddr  string
+
+	SessionCache bool
+	QueryCache   bool
+	VoucherMode  string
+}
+
+func Load() (Config, error) {
+	c := Config{
+		MongoURI:     env("MONGO_URI", "mongodb://localhost:37017"),
+		MongoDB:      env("MONGO_DB", "ecom"),
+		RedisAddr:    env("REDIS_ADDR", "localhost:16379"),
+		HTTPAddr:     env("HTTP_ADDR", ":8080"),
+		GRPCAddr:     env("GRPC_ADDR", ":9090"),
+		SessionCache: env("OPT_SESSION_CACHE", "0") == "1",
+		QueryCache:   env("OPT_QUERY_CACHE", "0") == "1",
+		VoucherMode:  env("OPT_VOUCHER", VoucherBasic),
+	}
+	if c.VoucherMode != VoucherBasic && c.VoucherMode != VoucherSlot {
+		return Config{}, fmt.Errorf("OPT_VOUCHER=%q không hợp lệ, chỉ nhận %q hoặc %q",
+			c.VoucherMode, VoucherBasic, VoucherSlot)
+	}
+	return c, nil
+}
+
+func env(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
