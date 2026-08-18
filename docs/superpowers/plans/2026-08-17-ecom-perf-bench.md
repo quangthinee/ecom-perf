@@ -43,7 +43,7 @@
 
 ---
 
-## Task B1: Cài k6, thư viện dùng chung, smoke test
+## Task 1: Cài k6, thư viện dùng chung, smoke test
 
 **Files:**
 - Create: `bench/k6/lib/options.js`, `bench/k6/lib/data.js`, `bench/k6/00-smoke.js`
@@ -180,13 +180,13 @@ git commit -m "chore: cài k6, thư viện tải dùng chung và smoke test"
 
 ---
 
-## Task B2: Chủ đề #1 — DB Index
+## Task 2: Chủ đề #1 — DB Index
 
 **Files:**
 - Create: `bench/k6/01-index.js`, `bench/lib/mongo.sh`
 
 **Interfaces:**
-- Consumes: `sharedIterations`, `pickCategory` (Task B1)
+- Consumes: `sharedIterations`, `pickCategory` (Task 1)
 - Produces:
   - `bench/lib/mongo.sh` export các hàm bash: `mongo_eval <js>`, `index_on`, `index_off`, `index_state`, `explain_products <categoryId>`, `opcounters_query`, `count_claims`, `reset_vouchers`
   - Chỉ số phụ ghi kèm kết quả: output `explain()` ở cả hai chế độ
@@ -343,13 +343,13 @@ git commit -m "feat: bench chủ đề #1 (DB index) và helper thao tác Mongo"
 
 ---
 
-## Task B3: Chủ đề #2 — HTTP vs gRPC
+## Task 3: Chủ đề #2 — HTTP vs gRPC
 
 **Files:**
 - Create: `bench/k6/02-protocol-http.js`, `bench/k6/02-protocol-grpc.js`
 
 **Interfaces:**
-- Consumes: `sharedIterations` (Task B1), `proto/catalog.proto` (Plan 1 Task 14)
+- Consumes: `sharedIterations` (Task 1), `proto/catalog.proto` (Plan 1 Task 14)
 - Produces: hai script cùng tải 500 VUs / 20.000 iterations, cùng `limit=1000`
 
 Chỉ số quyết định của chủ đề này **không chỉ là latency mà còn là `data_received`** — kích thước payload protobuf so với JSON là nguồn lợi thế chính của gRPC ở 1000 phần tử.
@@ -442,13 +442,13 @@ git commit -m "feat: bench chủ đề #2 (HTTP vs gRPC, limit=1000)"
 
 ---
 
-## Task B4: Chủ đề #3 và #4 — session cache và query cache
+## Task 4: Chủ đề #3 và #4 — session cache và query cache
 
 **Files:**
 - Create: `bench/k6/03-session-cache.js`, `bench/k6/04-query-cache.js`
 
 **Interfaces:**
-- Consumes: `sharedIterations`, `pickCategory`, `uniqueToken` (Task B1), `opcounters_query` (Task B2)
+- Consumes: `sharedIterations`, `pickCategory`, `uniqueToken` (Task 1), `opcounters_query` (Task 2)
 - Produces: hai script 1000 VUs / 20.000 iterations
 
 Khoá biến theo spec mục 6:
@@ -570,13 +570,13 @@ git commit -m "feat: bench chủ đề #3 (session cache) và #4 (query cache)"
 
 ---
 
-## Task B5: Chủ đề #5 — deal hot 500 voucher
+## Task 5: Chủ đề #5 — deal hot 500 voucher
 
 **Files:**
 - Create: `bench/k6/05-voucher.js`
 
 **Interfaces:**
-- Consumes: `sharedIterations`, `uniqueToken` (Task B1), `reset_vouchers`, `count_claims` (Task B2)
+- Consumes: `sharedIterations`, `uniqueToken` (Task 1), `reset_vouchers`, `count_claims` (Task 2)
 - Produces: script 500 VUs / 20.000 iterations gọi `POST /api/wallet/vouchers`
 
 **Chỉ số quyết định của chủ đề này là số voucher phát ra, không phải latency.** Script vì vậy coi cả `201`, `409` và `410` đều là phản hồi hợp lệ — chỉ `5xx` mới là lỗi. Nếu tính `410 Gone` là lỗi thì error rate sẽ vọt lên ~97% và che mất điều đang muốn đo.
@@ -650,7 +650,7 @@ git commit -m "feat: bench chủ đề #5 (deal hot 500 voucher, đo oversell)"
 
 ---
 
-## Task B6: Orchestrator — `run.sh` và `run-all.sh`
+## Task 6: Orchestrator — `run.sh` và `run-all.sh`
 
 **Files:**
 - Create: `bench/run.sh`, `bench/run-all.sh`
@@ -840,13 +840,13 @@ git commit -m "feat: orchestrator bench, khoá biến theo từng chủ đề v�
 
 ---
 
-## Task B7: Chạy toàn bộ và dựng báo cáo
+## Task 7: Chạy toàn bộ và dựng báo cáo
 
 **Files:**
 - Create: `bench/summarize.mjs`, `bench/report.md`, `bench/report.html`
 
 **Interfaces:**
-- Consumes: `bench/results/*.json` và `*-meta.json` (Task B6)
+- Consumes: `bench/results/*.json` và `*-meta.json` (Task 6)
 - Produces:
   - `node bench/summarize.mjs` → in bảng median ra stdout, ghi `bench/report.md` và `bench/report.html`
   - Mỗi hàng: chủ đề · chế độ · p50 · p95 · p99 · RPS · error rate · chỉ số phụ
