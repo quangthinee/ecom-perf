@@ -2,6 +2,8 @@ package httptransport
 
 import (
 	"encoding/json"
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -15,7 +17,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// writeErr ghi lỗi cho client. Với lỗi >= 500 (lỗi hạ tầng, không phải lỗi
+// người dùng), nó log chi tiết ra server (msg thường là err.Error() gốc, có
+// thể chứa văn bản driver Mongo/Redis) và thay body trả về client bằng một
+// thông điệp chung chung — driver internals không nên lộ ra ngoài, và người
+// vận hành cần grep log thay vì đoán qua status code khi một lần chạy bench
+// gặp lỗi hạ tầng.
 func writeErr(w http.ResponseWriter, status int, msg string) {
+	if status >= http.StatusInternalServerError {
+		log.Printf("lỗi server (%d): %s", status, msg)
+		msg = "đã xảy ra lỗi phía server, vui lòng thử lại sau"
+	}
 	writeJSON(w, status, map[string]string{"error": msg})
 }
 
@@ -29,10 +41,17 @@ func (d Deps) handleCategories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Deps) handleProducts(w http.ResponseWriter, r *http.Request) {
-	q := service.ProductQuery{
-		Offset: atoiOr(r.URL.Query().Get("offset"), 0),
-		Limit:  atoiOr(r.URL.Query().Get("limit"), 0),
+	offset, err := atoiOr(r.URL.Query().Get("offset"), 0)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "offset không đúng định dạng số")
+		return
 	}
+	limit, err := atoiOr(r.URL.Query().Get("limit"), 0)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "limit không đúng định dạng số")
+		return
+	}
+	q := service.ProductQuery{Offset: offset, Limit: limit}
 	if raw := r.URL.Query().Get("categoryId"); raw != "" {
 		id, err := bson.ObjectIDFromHex(raw)
 		if err != nil {
@@ -50,13 +69,17 @@ func (d Deps) handleProducts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func atoiOr(s string, def int) int {
+// atoiOr phân tích s thành số nguyên. Chuỗi rỗng/vắng mặt trả về def như cũ,
+// nhưng một giá trị không rỗng mà không parse được (vd "1OOO") phải là lỗi —
+// im lặng trả về def ở đây từng khiến limit=1OOO âm thầm biến thành limit=20,
+// làm sai lệch số liệu bench mà không có tín hiệu gì báo lỗi.
+func atoiOr(s string, def int) (int, error) {
 	if s == "" {
-		return def
+		return def, nil
 	}
 	n, err := strconv.Atoi(s)
 	if err != nil {
-		return def
+		return 0, fmt.Errorf("%q không phải số nguyên hợp lệ", s)
 	}
-	return n
+	return n, nil
 }

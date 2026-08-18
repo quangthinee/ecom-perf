@@ -11,10 +11,17 @@ import (
 )
 
 func (d Deps) handleAdminProducts(w http.ResponseWriter, r *http.Request) {
-	q := service.ProductQuery{
-		Offset: atoiOr(r.URL.Query().Get("offset"), 0),
-		Limit:  atoiOr(r.URL.Query().Get("limit"), 0),
+	offset, err := atoiOr(r.URL.Query().Get("offset"), 0)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "offset không đúng định dạng số")
+		return
 	}
+	limit, err := atoiOr(r.URL.Query().Get("limit"), 0)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "limit không đúng định dạng số")
+		return
+	}
+	q := service.ProductQuery{Offset: offset, Limit: limit}
 	if raw := r.URL.Query().Get("categoryId"); raw != "" {
 		id, err := bson.ObjectIDFromHex(raw)
 		if err != nil {
@@ -42,7 +49,12 @@ func (d Deps) handleAdminCategories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d Deps) handleAdminOrders(w http.ResponseWriter, r *http.Request) {
-	out, err := d.Admin.Orders(r.Context(), atoiOr(r.URL.Query().Get("limit"), 0))
+	limit, err := atoiOr(r.URL.Query().Get("limit"), 0)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "limit không đúng định dạng số")
+		return
+	}
+	out, err := d.Admin.Orders(r.Context(), limit)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return

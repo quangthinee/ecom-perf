@@ -3,10 +3,12 @@ package httptransport
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/quangthine/ecom-perf/internal/domain"
+	"github.com/quangthine/ecom-perf/internal/repo"
 	"github.com/quangthine/ecom-perf/internal/service"
 )
 
@@ -32,7 +34,15 @@ func OptionalAuth(a *service.Auth) func(http.Handler) http.Handler {
 			token := strings.TrimSpace(strings.TrimPrefix(raw, "Bearer "))
 			u, err := a.UserByToken(r.Context(), token)
 			if err != nil {
-				writeErr(w, http.StatusUnauthorized, "token không hợp lệ")
+				// Chỉ "không tìm thấy" (token sai/hết hạn) mới là 401. Mọi lỗi
+				// khác (Mongo timeout, lỗi hạ tầng...) phải là 500 — nếu không,
+				// một sự cố hạ tầng giữa lúc chạy bench sẽ hiện ra như hàng loạt
+				// lỗi xác thực, không có tín hiệu gì cho biết Mongo đang lỗi.
+				if errors.Is(err, repo.ErrNotFound) {
+					writeErr(w, http.StatusUnauthorized, "token không hợp lệ")
+					return
+				}
+				writeErr(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, u)))
@@ -50,7 +60,11 @@ func (d Deps) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	token, err := d.Auth.Login(r.Context(), body.Email)
 	if err != nil {
-		writeErr(w, http.StatusUnauthorized, "email không tồn tại")
+		if errors.Is(err, repo.ErrNotFound) {
+			writeErr(w, http.StatusUnauthorized, "email không tồn tại")
+			return
+		}
+		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"token": token})

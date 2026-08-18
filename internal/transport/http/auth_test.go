@@ -76,6 +76,49 @@ func TestProductsTokenSaiTra401(t *testing.T) {
 	}
 }
 
+// TestProductsMongoLoiTra500KhongPhai401 mô phỏng sự cố hạ tầng (Mongo mất
+// kết nối) giữa lúc chạy: OptionalAuth phải trả 500, không phải 401 —
+// trước bản vá, mọi lỗi từ UserByToken (kể cả lỗi hạ tầng) đều bị gộp thành
+// "token không hợp lệ", khiến một sự cố Mongo hiện ra như hàng loạt lỗi xác
+// thực trong log k6, không có tín hiệu gì cho biết Mongo đang lỗi.
+func TestProductsMongoLoiTra500KhongPhai401(t *testing.T) {
+	ctx := context.Background()
+	s := testsupport.Store(t)
+
+	uid := bson.NewObjectID()
+	if _, err := s.Users().InsertOne(ctx, domain.User{
+		ID: uid, Email: "b@example.com", Name: "B", PasswordHash: "x",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const token = "token-se-mat-ket-noi"
+	if _, err := s.Sessions().InsertOne(ctx, domain.Session{
+		ID: bson.NewObjectID(), Token: token, UserID: uid,
+		ExpiresAt: time.Now().Add(time.Hour),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	r := httptransport.NewRouter(httptransport.Deps{
+		Catalog: service.NewCatalog(repo.NewCatalog(s), nil),
+		Auth:    service.NewAuth(repo.NewAuth(s), nil),
+	})
+
+	// Ngắt kết nối Mongo để FindOne trả về lỗi kết nối thay vì mongo.ErrNoDocuments.
+	if err := s.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/products", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, muốn 500 — lỗi hạ tầng không được lẫn với lỗi xác thực", rec.Code)
+	}
+}
+
 func TestLoginTraToken(t *testing.T) {
 	r, _ := authRouter(t)
 	body := `{"email":"a@example.com"}`

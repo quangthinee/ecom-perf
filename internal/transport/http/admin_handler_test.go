@@ -73,6 +73,24 @@ func TestAdminProductsTraKemTong(t *testing.T) {
 	}
 }
 
+func TestAdminProductsLimitKhongPhaiSoTra400(t *testing.T) {
+	r, _ := adminRouter(t)
+	rec := do(t, r, http.MethodGet, "/api/admin/products?limit=1OOO", "")
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, muốn 400 khi limit không parse được", rec.Code)
+	}
+}
+
+func TestAdminOrdersLimitKhongPhaiSoTra400(t *testing.T) {
+	r, _ := adminRouter(t)
+	rec := do(t, r, http.MethodGet, "/api/admin/orders?limit=abc", "")
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, muốn 400 khi limit không parse được", rec.Code)
+	}
+}
+
 func TestAdminOrders(t *testing.T) {
 	r, _ := adminRouter(t)
 	rec := do(t, r, http.MethodGet, "/api/admin/orders", "")

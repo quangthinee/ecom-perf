@@ -93,6 +93,39 @@ func TestGetProductsCategoryIdSaiDinhDangTra400(t *testing.T) {
 	}
 }
 
+func TestGetProductsLimitKhongPhaiSoTra400(t *testing.T) {
+	r, _ := catalogRouter(t)
+	rec := httptest.NewRecorder()
+	// Chữ "O" thay cho số 0 — lỗi gõ điển hình. Trước bản vá này, atoiOr nuốt
+	// lỗi Atoi và âm thầm trả về giá trị mặc định, khiến limit=1OOO thành
+	// limit=20 mà response vẫn 200 OK.
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products?limit=1OOO", nil))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, muốn 400 khi limit không parse được", rec.Code)
+	}
+}
+
+func TestGetProductsOffsetKhongPhaiSoTra400(t *testing.T) {
+	r, _ := catalogRouter(t)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products?offset=abc", nil))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, muốn 400 khi offset không parse được", rec.Code)
+	}
+}
+
+func TestGetProductsLimitRongVanDungMacDinh(t *testing.T) {
+	r, _ := catalogRouter(t)
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/products?limit=", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, muốn 200 — limit rỗng phải giữ giá trị mặc định", rec.Code)
+	}
+}
+
 func TestGetProductsGioiHanLimitToiDa1000(t *testing.T) {
 	r, _ := catalogRouter(t)
 	rec := httptest.NewRecorder()
