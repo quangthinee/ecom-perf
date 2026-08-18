@@ -35,6 +35,18 @@ func main() {
 	}
 	defer store.Close(ctx)
 
+	// EnsureBaseIndexes phải chạy ở cả hai chế độ bench: nếu thiếu, baseline
+	// của chủ đề #3 âm thầm biến thành collection scan mà API vẫn khởi động
+	// bình thường, không có tín hiệu gì báo sai. Idempotent, và theo định
+	// nghĩa không bao giờ tạo categoryId_1 nên không ảnh hưởng chủ đề #1.
+	if err := store.EnsureBaseIndexes(ctx); err != nil {
+		log.Fatal(err)
+	}
+
+	// Luôn kết nối Redis dù OPT_SESSION_CACHE=0: cả hai nhánh bench phải làm
+	// đúng cùng một việc lúc khởi động và giữ cùng một client Redis rảnh rỗi,
+	// để biến duy nhất khác nhau giữa hai lần chạy là biến đang được đo —
+	// không được "tối ưu" bỏ dòng này đi.
 	rdb, err := cache.Connect(ctx, cfg.RedisAddr)
 	if err != nil {
 		log.Fatal(err)
