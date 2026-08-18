@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
 
+	"github.com/quangthine/ecom-perf/internal/config"
+	"github.com/quangthine/ecom-perf/internal/repo"
+	"github.com/quangthine/ecom-perf/internal/service"
 	httptransport "github.com/quangthine/ecom-perf/internal/transport/http"
 )
 
@@ -17,9 +21,22 @@ func main() {
 		os.Exit(0)
 	}
 
-	addr := addrOrDefault()
-	log.Printf("HTTP listening on %s", addr)
-	if err := http.ListenAndServe(addr, httptransport.NewRouter(httptransport.Deps{})); err != nil {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx := context.Background()
+	store, err := repo.Connect(ctx, cfg.MongoURI, cfg.MongoDB)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer store.Close(ctx)
+
+	deps := httptransport.Deps{
+		Catalog: service.NewCatalog(repo.NewCatalog(store)),
+	}
+	log.Printf("HTTP listening on %s", cfg.HTTPAddr)
+	if err := http.ListenAndServe(cfg.HTTPAddr, httptransport.NewRouter(deps)); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -4,10 +4,13 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/quangthine/ecom-perf/internal/service"
 )
 
 // Deps gom mọi phụ thuộc của tầng HTTP. Các task sau bổ sung field vào đây.
-type Deps struct{}
+type Deps struct {
+	Catalog *service.Catalog
+}
 
 func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
@@ -15,5 +18,13 @@ func NewRouter(d Deps) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+
+	r.Route("/api", func(api chi.Router) {
+		if d.Catalog != nil {
+			api.Get("/categories", d.handleCategories)
+			api.Get("/products", d.handleProducts)
+		}
+	})
+
 	return r
 }
