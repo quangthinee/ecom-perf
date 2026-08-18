@@ -31,10 +31,17 @@ func (v *Voucher) Claim(ctx context.Context, code string, userID bson.ObjectID) 
 		return err
 	}
 	switch v.mode {
+	case config.VoucherBasic:
+		return v.claimBasic(ctx, vc, userID)
 	case config.VoucherSlot:
 		return v.claimSlot(ctx, vc.ID, userID)
 	default:
-		return v.claimBasic(ctx, vc, userID)
+		// config.Load() đã chặn giá trị không hợp lệ nên nhánh này không thể
+		// tới được trong vận hành bình thường. Nhưng nếu một mode string sai
+		// lọt tới đây, phải trả lỗi rõ ràng — KHÔNG được rơi vào claimBasic,
+		// vì đó là arm cố tình có race để đối chứng: chạy nhầm sang nó sẽ
+		// khiến báo cáo gán nhầm hiện tượng oversell cho arm "Cải tiến".
+		return fmt.Errorf("chế độ voucher %q không hợp lệ", v.mode)
 	}
 }
 
