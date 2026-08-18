@@ -148,3 +148,59 @@ func TestThemSanPhamKhongTonTaiTra404(t *testing.T) {
 		t.Fatalf("status = %d, muốn 404", rec.Code)
 	}
 }
+
+// TestDatHangGiuGiaTaiThoiDiemThemVaoGio kiểm tra CartItem snapshot giá sản
+// phẩm tại thời điểm thêm vào giỏ: nếu admin sửa giá sau đó, giỏ hàng và đơn
+// hàng đã đặt không được thay đổi theo giá mới.
+func TestDatHangGiuGiaTaiThoiDiemThemVaoGio(t *testing.T) {
+	r, pid, s := orderRouter(t)
+	ctx := context.Background()
+
+	const giaGoc = int64(150000)
+	const soLuong = 2
+	const giaMoi = int64(999999)
+
+	rec := do(t, r, http.MethodPost, "/api/cart", "")
+	var cart domain.Cart
+	if err := json.Unmarshal(rec.Body.Bytes(), &cart); err != nil {
+		t.Fatal(err)
+	}
+
+	rec = do(t, r, http.MethodPost, "/api/cart/"+cart.ID.Hex()+"/items",
+		fmt.Sprintf(`{"productId":%q,"qty":%d}`, pid.Hex(), soLuong))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("thêm item: status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	// Mô phỏng admin sửa giá sản phẩm sau khi khách đã thêm vào giỏ.
+	if _, err := s.Products().UpdateOne(ctx,
+		bson.M{"_id": pid},
+		bson.M{"$set": bson.M{"price": giaMoi}}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec = do(t, r, http.MethodPost, "/api/orders", fmt.Sprintf(
+		`{"cartId":%q,"shipping":{"name":"Quang","phone":"0900000000","address":"Hà Nội"}}`,
+		cart.ID.Hex()))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("đặt hàng: status = %d, body = %s", rec.Code, rec.Body)
+	}
+
+	var got domain.Order
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+
+	wantTotal := giaGoc * soLuong
+	if got.Total != wantTotal {
+		t.Errorf("Total = %d, muốn %d (giá gốc %d x %d, KHÔNG dùng giá mới %d)",
+			got.Total, wantTotal, giaGoc, soLuong, giaMoi)
+	}
+	if len(got.Items) != 1 {
+		t.Fatalf("Items = %d phần tử, muốn 1", len(got.Items))
+	}
+	if got.Items[0].Price != giaGoc {
+		t.Errorf("Items[0].Price = %d, muốn %d (giá tại thời điểm thêm vào giỏ, không phải giá mới %d)",
+			got.Items[0].Price, giaGoc, giaMoi)
+	}
+}
