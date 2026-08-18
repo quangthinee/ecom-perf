@@ -12,4 +12,5 @@ th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #8884; }
 .card { display: grid; gap: .75rem; max-width: 24rem; }
 .card label { display: grid; gap: .25rem; }
 .err { color: #c00; }
+.err .retry { margin-left: .5rem; padding: .15rem .6rem; border: 1px solid currentColor; background: none; color: inherit; cursor: pointer; }
 .ok { color: #070; }

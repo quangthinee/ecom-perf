@@ -10,20 +10,32 @@ export default function Products() {
   const [data, setData] = useState({ items: [], total: 0 })
   const [err, setErr] = useState(null)
 
-  useEffect(() => { listCategories().then(setCats).catch(setErr) }, [])
+  function loadCats() {
+    setErr(null)
+    listCategories().then(setCats).catch(setErr)
+  }
 
-  useEffect(() => {
+  function loadProducts() {
+    setErr(null)
     listProducts({ categoryId, offset: page * PAGE, limit: PAGE })
       .then(setData)
       .catch(setErr)
-  }, [categoryId, page])
+  }
 
-  if (err) return <p className="err">Lỗi: {String(err.message ?? err)}</p>
+  useEffect(loadCats, [])
+  useEffect(loadProducts, [categoryId, page])
 
   const pages = Math.ceil(data.total / PAGE)
 
   return (
     <section>
+      {err && (
+        <p className="err">
+          Lỗi: {String(err.message ?? err)}{' '}
+          <button type="button" className="retry" onClick={() => { loadCats(); loadProducts() }}>Thử lại</button>
+        </p>
+      )}
+
       <header className="toolbar">
         <select
           value={categoryId}
