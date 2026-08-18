@@ -23,8 +23,12 @@ index_state() {
   mongo_eval 'db.products.getIndexes().some(i => i.name === "categoryId_1") ? "on" : "off"'
 }
 
+# Truy vấn ở đây PHẢI khớp hệt với repo.Catalog.ListProducts (internal/repo/catalog.go):
+# cùng filter, cùng .sort({_id: 1}), cùng skip(0)/limit(20) mà 01-index.js dùng
+# (offset=0&limit=20). Nếu sau này ListProducts đổi query shape, sửa hàm này theo,
+# nếu không bằng chứng explain() sẽ mô tả một truy vấn khác với truy vấn được đo.
 explain_products() {
-  mongo_eval "JSON.stringify(db.products.find({categoryId: ObjectId('$1')}).limit(20).explain('executionStats').executionStats)"
+  mongo_eval "JSON.stringify(db.products.find({categoryId: ObjectId('$1')}).sort({_id: 1}).skip(0).limit(20).explain('executionStats').executionStats)"
 }
 
 opcounters_query() {
