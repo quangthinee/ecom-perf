@@ -10,6 +10,7 @@ import (
 // Deps gom mọi phụ thuộc của tầng HTTP. Các task sau bổ sung field vào đây.
 type Deps struct {
 	Catalog *service.Catalog
+	Auth    *service.Auth
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -20,6 +21,11 @@ func NewRouter(d Deps) http.Handler {
 	})
 
 	r.Route("/api", func(api chi.Router) {
+		api.Use(OptionalAuth(d.Auth))
+
+		if d.Auth != nil {
+			api.Post("/auth/login", d.handleLogin)
+		}
 		if d.Catalog != nil {
 			api.Get("/categories", d.handleCategories)
 			api.Get("/products", d.handleProducts)
