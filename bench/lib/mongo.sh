@@ -14,8 +14,11 @@ index_on() {
 }
 
 index_off() {
-  # dropIndex ném lỗi nếu index không tồn tại — nuốt lỗi để hàm idempotent.
-  mongo_eval 'try { db.products.dropIndex("categoryId_1") } catch (e) {}' >/dev/null
+  # Chỉ nuốt lỗi "index không tồn tại" (IndexNotFound) để hàm idempotent —
+  # lỗi khác (write conflict, lỗi Mongo tạm thời...) phải được ném lại, nếu
+  # không hàm sẽ báo TẮT trong khi index thật ra vẫn còn, làm sai lệch nhánh
+  # "không index" của chủ đề #1 một cách âm thầm.
+  mongo_eval 'try { db.products.dropIndex("categoryId_1") } catch (e) { if (e.codeName !== "IndexNotFound") throw e }' >/dev/null
   echo "index products.categoryId: TẮT"
 }
 
@@ -28,11 +31,14 @@ index_state() {
 # (offset=0&limit=20). Nếu sau này ListProducts đổi query shape, sửa hàm này theo,
 # nếu không bằng chứng explain() sẽ mô tả một truy vấn khác với truy vấn được đo.
 explain_products() {
+  [[ "$1" =~ ^[0-9a-fA-F]{24}$ ]] || { echo "explain_products: '$1' không phải ObjectId hợp lệ (24 hex)" >&2; return 1; }
   mongo_eval "JSON.stringify(db.products.find({categoryId: ObjectId('$1')}).sort({_id: 1}).skip(0).limit(20).explain('executionStats').executionStats)"
 }
 
 opcounters_query() {
-  mongo_eval 'db.serverStatus().opcounters.query'
+  # opcounters.query là BSON Long — ép về Number để in ra số nguyên trần,
+  # vì run.sh dùng $(( ... )) trên giá trị này (Long('...') làm bash lỗi cú pháp).
+  mongo_eval 'Number(db.serverStatus().opcounters.query)'
 }
 
 count_claims() {
