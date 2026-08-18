@@ -2,6 +2,7 @@ package testsupport
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"testing"
@@ -10,6 +11,12 @@ import (
 	"github.com/quangthine/ecom-perf/internal/repo"
 	"github.com/redis/go-redis/v9"
 )
+
+// Mỗi package test biên dịch thành một binary riêng, chạy trong tiến trình riêng,
+// và `go test ./...` chạy chúng SONG SONG. Nếu dùng chung một tên DB thì package
+// này có thể Drop database giữa lúc package kia đang chạy test. Gắn PID vào tên
+// để mỗi binary có DB độc lập.
+var testDBName = fmt.Sprintf("ecom_test_%d", os.Getpid())
 
 // forbiddenRedisPort là cổng Redis của stack cxg-infra không liên quan trên
 // máy này. testsupport.Redis gọi FLUSHDB nên tuyệt đối không được trỏ vào đó.
@@ -32,11 +39,12 @@ func env(k, def string) string {
 	return def
 }
 
-// Store trả về Store trỏ vào DB ecom_test và tự drop DB sau khi test xong.
+// Store trả về Store trỏ vào một DB riêng cho tiến trình test hiện tại
+// (ecom_test_<pid>) và tự drop DB sau khi test xong.
 func Store(t *testing.T) *repo.Store {
 	t.Helper()
 	ctx := context.Background()
-	s, err := repo.Connect(ctx, env("MONGO_URI", "mongodb://localhost:37017"), "ecom_test")
+	s, err := repo.Connect(ctx, env("MONGO_URI", "mongodb://localhost:37017"), testDBName)
 	if err != nil {
 		t.Skipf("bỏ qua: không kết nối được Mongo (%v). Chạy `make infra` trước.", err)
 	}

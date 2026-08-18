@@ -51,6 +51,13 @@ func (v *Voucher) claimBasic(ctx context.Context, vc *domain.Voucher, userID bso
 	if err := v.repo.DecrementAvailable(ctx, vc.ID); err != nil {
 		return fmt.Errorf("trừ available: %w", err)
 	}
+	// Nếu RecordClaim thất bại vì trùng (user đã claim rồi) thì availableCount
+	// ở trên đã bị trừ cho một lượt claim không hề được ghi nhận — availableCount
+	// rò rỉ mất 1 mà không có gì bù lại. Đây KHÔNG làm sai con số chính của
+	// benchmark (CountClaims đọc user_vouchers, chỉ chứa các claim thực sự thành
+	// công), nhưng nghĩa là không thể coi availableCount là tín hiệu phụ đáng
+	// tin cậy. Đây là một phần của sự "ngây thơ" cố ý ở bản Cơ bản, không phải
+	// một lỗi khác cần vá — không thêm rollback hay retry ở đây.
 	if err := v.repo.RecordClaim(ctx, userID, vc.ID); err != nil {
 		if errors.Is(err, repo.ErrDuplicate) {
 			return ErrAlreadyClaimed

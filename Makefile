@@ -8,7 +8,7 @@ down:
 build:
 	go build ./...
 test:
-	go test ./... -count=1
+	go test ./... -count=1 -p 1
 seed:
 	go run ./cmd/seed
 logs:
