@@ -44,7 +44,7 @@ func catalogRouter(t *testing.T) (http.Handler, bson.ObjectID) {
 	}
 
 	r := httptransport.NewRouter(httptransport.Deps{
-		Catalog: service.NewCatalog(repo.NewCatalog(s)),
+		Catalog: service.NewCatalog(repo.NewCatalog(s), nil),
 	})
 	return r, catA
 }

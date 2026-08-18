@@ -36,7 +36,7 @@ func authRouter(t *testing.T) (http.Handler, string) {
 	}
 
 	r := httptransport.NewRouter(httptransport.Deps{
-		Catalog: service.NewCatalog(repo.NewCatalog(s)),
+		Catalog: service.NewCatalog(repo.NewCatalog(s), nil),
 		Auth:    service.NewAuth(repo.NewAuth(s), nil),
 	})
 	return r, token

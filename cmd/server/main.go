@@ -47,8 +47,16 @@ func main() {
 		log.Printf("chủ đề #3: TẮT session cache (mỗi request 2 query Mongo)")
 	}
 
+	var prodCache service.ProductCache
+	if cfg.QueryCache {
+		prodCache = cache.NewQuery(rdb, cache.QueryTTL)
+		log.Printf("chủ đề #4: BẬT query cache (TTL %s)", cache.QueryTTL)
+	} else {
+		log.Printf("chủ đề #4: TẮT query cache")
+	}
+
 	deps := httptransport.Deps{
-		Catalog: service.NewCatalog(repo.NewCatalog(store)),
+		Catalog: service.NewCatalog(repo.NewCatalog(store), prodCache),
 		Auth:    service.NewAuth(repo.NewAuth(store), userCache),
 	}
 	log.Printf("HTTP listening on %s", cfg.HTTPAddr)
