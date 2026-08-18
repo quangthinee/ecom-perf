@@ -11,6 +11,7 @@ import (
 type Deps struct {
 	Catalog *service.Catalog
 	Auth    *service.Auth
+	Order   *service.Order
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -29,6 +30,11 @@ func NewRouter(d Deps) http.Handler {
 		if d.Catalog != nil {
 			api.Get("/categories", d.handleCategories)
 			api.Get("/products", d.handleProducts)
+		}
+		if d.Order != nil {
+			api.Post("/cart", d.handleCreateCart)
+			api.Post("/cart/{cartID}/items", d.handleAddItem)
+			api.Post("/orders", d.handlePlaceOrder)
 		}
 	})
 

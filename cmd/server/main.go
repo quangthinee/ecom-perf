@@ -58,6 +58,7 @@ func main() {
 	deps := httptransport.Deps{
 		Catalog: service.NewCatalog(repo.NewCatalog(store), prodCache),
 		Auth:    service.NewAuth(repo.NewAuth(store), userCache),
+		Order:   service.NewOrder(repo.NewOrder(store)),
 	}
 	log.Printf("HTTP listening on %s", cfg.HTTPAddr)
 	if err := http.ListenAndServe(cfg.HTTPAddr, httptransport.NewRouter(deps)); err != nil {

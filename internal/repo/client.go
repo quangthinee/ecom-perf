@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -26,6 +27,14 @@ func Connect(ctx context.Context, uri, dbName string) (*Store, error) {
 }
 
 func (s *Store) Close(ctx context.Context) error { return s.Client.Disconnect(ctx) }
+
+func nowUTC() time.Time { return time.Now().UTC() }
+
+func findRecent(limit int) options.Lister[options.FindOptions] {
+	return options.Find().
+		SetSort(bson.D{{Key: "createdAt", Value: -1}}).
+		SetLimit(int64(limit))
+}
 
 func (s *Store) Categories() *mongo.Collection   { return s.DB.Collection("categories") }
 func (s *Store) Products() *mongo.Collection     { return s.DB.Collection("products") }
