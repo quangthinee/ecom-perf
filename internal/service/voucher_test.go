@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/quangthine/ecom-perf/internal/config"
+	"github.com/quangthine/ecom-perf/internal/domain"
 	"github.com/quangthine/ecom-perf/internal/repo"
 	"github.com/quangthine/ecom-perf/internal/seed"
 	"github.com/quangthine/ecom-perf/internal/service"
@@ -158,5 +159,63 @@ func TestClaimSlotTrungUserThiTraSlotVe(t *testing.T) {
 	n, _ := vr.CountClaims(ctx, vid)
 	if n != int64(slotCount) {
 		t.Fatalf("tổng claim = %d, muốn %d — slot bị nuốt mất", n, slotCount)
+	}
+}
+
+// TestClaimSlotTrungUserThiTraSlotVe chỉ kiểm được TỔNG số claim, nên nó vẫn
+// pass ngay cả khi ReleaseSlot nhả nhầm slot (miễn tổng đúng). Test này ghim
+// DANH TÍNH: sau lần claim trùng, slot mà user đang giữ hợp lệ (slot A) phải
+// còn nguyên userId/claimedAt của user đó — không bị ReleaseSlot đụng vào —
+// và tổng số slot đang bị chiếm vẫn đúng 1.
+func TestClaimSlotTrungUserKhongLamHongSlotDangGiu(t *testing.T) {
+	ctx := context.Background()
+	s := testsupport.Store(t)
+
+	if _, err := seed.Run(ctx, s, seed.Spec{
+		Categories: 1, Products: 1, Users: 0, VoucherSlots: slotCount,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	vr := repo.NewVoucher(s)
+	vc, err := vr.ByCode(ctx, seed.VoucherCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sv := service.NewVoucher(vr, config.VoucherSlot)
+	uid := bson.NewObjectID()
+
+	if err := sv.Claim(ctx, seed.VoucherCode, uid); err != nil {
+		t.Fatal(err)
+	}
+
+	// Slot A: slot mà user đang giữ hợp lệ sau lần claim đầu tiên.
+	var slotA domain.VoucherSlot
+	if err := s.VoucherSlots().FindOne(ctx, bson.M{"voucherId": vc.ID, "userId": uid}).Decode(&slotA); err != nil {
+		t.Fatalf("không tìm thấy slot mà user đang giữ: %v", err)
+	}
+
+	if err := sv.Claim(ctx, seed.VoucherCode, uid); err != service.ErrAlreadyClaimed {
+		t.Fatalf("err = %v, muốn ErrAlreadyClaimed", err)
+	}
+
+	// Slot A phải còn nguyên — vẫn thuộc về user, vẫn có claimedAt.
+	var after domain.VoucherSlot
+	if err := s.VoucherSlots().FindOne(ctx, bson.M{"_id": slotA.ID}).Decode(&after); err != nil {
+		t.Fatalf("slot A biến mất: %v", err)
+	}
+	if after.UserID == nil || *after.UserID != uid {
+		t.Fatalf("slot A bị nhả nhầm: userId = %v, muốn %v", after.UserID, uid)
+	}
+	if after.ClaimedAt == nil {
+		t.Fatalf("slot A bị nhả nhầm: claimedAt = nil")
+	}
+
+	taken, err := s.VoucherSlots().CountDocuments(ctx, bson.M{"voucherId": vc.ID, "userId": uid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if taken != 1 {
+		t.Fatalf("số slot user đang giữ = %d, muốn đúng 1 — slot bị chiếm đúp mà không bị phát hiện", taken)
 	}
 }

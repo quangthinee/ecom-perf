@@ -40,31 +40,46 @@ func (v *Voucher) DecrementAvailable(ctx context.Context, id bson.ObjectID) erro
 }
 
 // ClaimSlot chiếm một slot trống bằng một thao tác atomic ở mức document.
-// Trả false nếu không còn slot nào. Đây là lõi của chế độ Cải tiến.
-func (v *Voucher) ClaimSlot(ctx context.Context, voucherID, userID bson.ObjectID) (bool, error) {
+// Trả về false nếu không còn slot nào — kèm bson.ObjectID rỗng, gọi phía trên
+// phải kiểm tra cờ bool trước khi dùng slotID.
+//
+// Trả về đúng _id của slot vừa chiếm (không chỉ true/false) là bắt buộc: nếu
+// một user gọi claim hai lần liên tiếp (double-click, retry), lần gọi thứ hai
+// sẽ chiếm một slot KHÁC (voucherId+userId:nil vẫn khớp nhiều document cho tới
+// khi mỗi lần $set userId xong). Nếu ReleaseSlot chỉ biết lọc theo
+// {voucherId, userId} như trước, cả hai slot đều khớp bộ lọc đó và có thể trả
+// nhầm slot — làm hỏng liên kết slot-claim dù tổng số claim vẫn đúng. Trả về
+// _id ở đây để ReleaseSlot chỉ có thể nhả đúng slot mà lần gọi này vừa chiếm.
+func (v *Voucher) ClaimSlot(ctx context.Context, voucherID, userID bson.ObjectID) (bson.ObjectID, bool, error) {
 	now := time.Now().UTC()
+	var slot domain.VoucherSlot
 	err := v.s.VoucherSlots().FindOneAndUpdate(ctx,
 		bson.M{"voucherId": voucherID, "userId": nil},
 		bson.M{"$set": bson.M{"userId": userID, "claimedAt": now}},
 		options.FindOneAndUpdate().
 			SetSort(bson.D{{Key: "slotIndex", Value: 1}}).
 			SetReturnDocument(options.After),
-	).Err()
+	).Decode(&slot)
 
 	if errors.Is(err, mongo.ErrNoDocuments) {
-		return false, nil
+		return bson.ObjectID{}, false, nil
 	}
 	if err != nil {
-		return false, err
+		return bson.ObjectID{}, false, err
 	}
-	return true, nil
+	return slot.ID, true, nil
 }
 
-// ReleaseSlot trả slot về trạng thái trống. Dùng khi ghi user_vouchers thất bại
-// vì user đã claim trước đó — không được để slot bị nuốt mất.
-func (v *Voucher) ReleaseSlot(ctx context.Context, voucherID, userID bson.ObjectID) error {
+// ReleaseSlot trả đúng một slot (theo _id) về trạng thái trống. Dùng khi ghi
+// user_vouchers thất bại vì user đã claim trước đó — không được để slot bị
+// nuốt mất. Lọc theo _id (thay vì {voucherId, userId}) là bắt buộc: nếu một
+// user đang giữ hai slot khác nhau cùng lúc (do double-claim), lọc theo
+// {voucherId, userId} sẽ khớp CẢ HAI và có thể nhả nhầm slot đang hợp lệ thay
+// vì slot vừa chiếm hụt. Lọc theo _id đảm bảo chỉ đúng slot mà ClaimSlot vừa
+// trả về bị nhả ra.
+func (v *Voucher) ReleaseSlot(ctx context.Context, slotID bson.ObjectID) error {
 	_, err := v.s.VoucherSlots().UpdateOne(ctx,
-		bson.M{"voucherId": voucherID, "userId": userID},
+		bson.M{"_id": slotID},
 		bson.M{"$set": bson.M{"userId": nil, "claimedAt": nil}})
 	return err
 }

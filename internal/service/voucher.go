@@ -73,8 +73,14 @@ func (v *Voucher) claimBasic(ctx context.Context, vc *domain.Voucher, userID bso
 // lần thành công không bao giờ vượt quá số slot đã tạo sẵn — bất kể mức đồng
 // thời. Nếu ghi user_vouchers thất bại vì user đã nhận rồi, slot được trả về
 // trạng thái trống để hạn mức không bị hụt.
+//
+// slotID lấy từ ClaimSlot được truyền thẳng vào ReleaseSlot: nhả đúng slot
+// vừa chiếm theo _id, không phải theo {voucherId, userId}. Nếu user gọi claim
+// hai lần liên tiếp, mỗi lần chiếm một slot khác nhau — lọc theo _id đảm bảo
+// lần gọi thứ hai chỉ nhả đúng slot của chính nó, không đụng tới slot hợp lệ
+// mà lần gọi thứ nhất đang giữ.
 func (v *Voucher) claimSlot(ctx context.Context, voucherID, userID bson.ObjectID) error {
-	claimed, err := v.repo.ClaimSlot(ctx, voucherID, userID)
+	slotID, claimed, err := v.repo.ClaimSlot(ctx, voucherID, userID)
 	if err != nil {
 		return fmt.Errorf("chiếm slot: %w", err)
 	}
@@ -83,7 +89,7 @@ func (v *Voucher) claimSlot(ctx context.Context, voucherID, userID bson.ObjectID
 	}
 
 	if err := v.repo.RecordClaim(ctx, userID, voucherID); err != nil {
-		if releaseErr := v.repo.ReleaseSlot(ctx, voucherID, userID); releaseErr != nil {
+		if releaseErr := v.repo.ReleaseSlot(ctx, slotID); releaseErr != nil {
 			return fmt.Errorf("ghi claim lỗi (%v) và trả slot cũng lỗi: %w", err, releaseErr)
 		}
 		if errors.Is(err, repo.ErrDuplicate) {
