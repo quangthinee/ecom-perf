@@ -67,6 +67,29 @@ func (v *Voucher) claimBasic(ctx context.Context, vc *domain.Voucher, userID bso
 	return nil
 }
 
+// claimSlot là chế độ Cải tiến của chủ đề #5.
+//
+// FindOneAndUpdate trên một slot còn trống là atomic ở mức document, nên số
+// lần thành công không bao giờ vượt quá số slot đã tạo sẵn — bất kể mức đồng
+// thời. Nếu ghi user_vouchers thất bại vì user đã nhận rồi, slot được trả về
+// trạng thái trống để hạn mức không bị hụt.
 func (v *Voucher) claimSlot(ctx context.Context, voucherID, userID bson.ObjectID) error {
-	return errors.New("chưa cài đặt — xem Task 12")
+	claimed, err := v.repo.ClaimSlot(ctx, voucherID, userID)
+	if err != nil {
+		return fmt.Errorf("chiếm slot: %w", err)
+	}
+	if !claimed {
+		return ErrSoldOut
+	}
+
+	if err := v.repo.RecordClaim(ctx, userID, voucherID); err != nil {
+		if releaseErr := v.repo.ReleaseSlot(ctx, voucherID, userID); releaseErr != nil {
+			return fmt.Errorf("ghi claim lỗi (%v) và trả slot cũng lỗi: %w", err, releaseErr)
+		}
+		if errors.Is(err, repo.ErrDuplicate) {
+			return ErrAlreadyClaimed
+		}
+		return err
+	}
+	return nil
 }

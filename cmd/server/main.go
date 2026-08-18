@@ -55,10 +55,13 @@ func main() {
 		log.Printf("chủ đề #4: TẮT query cache")
 	}
 
+	log.Printf("chủ đề #5: chế độ voucher = %s", cfg.VoucherMode)
+
 	deps := httptransport.Deps{
 		Catalog: service.NewCatalog(repo.NewCatalog(store), prodCache),
 		Auth:    service.NewAuth(repo.NewAuth(store), userCache),
 		Order:   service.NewOrder(repo.NewOrder(store)),
+		Voucher: service.NewVoucher(repo.NewVoucher(store), cfg.VoucherMode),
 	}
 	log.Printf("HTTP listening on %s", cfg.HTTPAddr)
 	if err := http.ListenAndServe(cfg.HTTPAddr, httptransport.NewRouter(deps)); err != nil {

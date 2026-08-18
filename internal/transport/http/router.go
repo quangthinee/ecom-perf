@@ -12,6 +12,7 @@ type Deps struct {
 	Catalog *service.Catalog
 	Auth    *service.Auth
 	Order   *service.Order
+	Voucher *service.Voucher
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -35,6 +36,9 @@ func NewRouter(d Deps) http.Handler {
 			api.Post("/cart", d.handleCreateCart)
 			api.Post("/cart/{cartID}/items", d.handleAddItem)
 			api.Post("/orders", d.handlePlaceOrder)
+		}
+		if d.Voucher != nil {
+			api.Post("/wallet/vouchers", d.handleClaimVoucher)
 		}
 	})
 

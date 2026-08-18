@@ -100,3 +100,63 @@ func TestClaimMaKhongTonTai(t *testing.T) {
 		t.Fatal("muốn lỗi khi mã không tồn tại")
 	}
 }
+
+// Chế độ Cải tiến: dù bao nhiêu request đồng thời, số voucher phát ra
+// phải bằng ĐÚNG hạn mức. Đây là chỉ số quyết định của chủ đề #5.
+func TestClaimSlotKhongBaoGioVuotHanMuc(t *testing.T) {
+	sv, vr, vid := voucherFixture(t, config.VoucherSlot)
+
+	ok := claimConcurrently(t, sv, 1000)
+
+	n, err := vr.CountClaims(context.Background(), vid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("bản Cải tiến phát ra %d voucher trên hạn mức %d (%d lần claim thành công)", n, slotCount, ok)
+	if n != int64(slotCount) {
+		t.Fatalf("phát ra %d voucher, muốn đúng %d", n, slotCount)
+	}
+	if ok != slotCount {
+		t.Fatalf("%d lần claim báo thành công, muốn đúng %d", ok, slotCount)
+	}
+}
+
+func TestClaimSlotHetHangThiBaoSoldOut(t *testing.T) {
+	sv, _, _ := voucherFixture(t, config.VoucherSlot)
+	ctx := context.Background()
+
+	for i := 0; i < slotCount; i++ {
+		if err := sv.Claim(ctx, seed.VoucherCode, bson.NewObjectID()); err != nil {
+			t.Fatalf("lần claim thứ %d lỗi: %v", i+1, err)
+		}
+	}
+	if err := sv.Claim(ctx, seed.VoucherCode, bson.NewObjectID()); err != service.ErrSoldOut {
+		t.Fatalf("err = %v, muốn ErrSoldOut", err)
+	}
+}
+
+// Cùng một user claim hai lần: lần hai phải bị từ chối VÀ slot phải được
+// trả lại, nếu không hạn mức thực tế sẽ bị hụt.
+func TestClaimSlotTrungUserThiTraSlotVe(t *testing.T) {
+	sv, vr, vid := voucherFixture(t, config.VoucherSlot)
+	ctx := context.Background()
+	uid := bson.NewObjectID()
+
+	if err := sv.Claim(ctx, seed.VoucherCode, uid); err != nil {
+		t.Fatal(err)
+	}
+	if err := sv.Claim(ctx, seed.VoucherCode, uid); err != service.ErrAlreadyClaimed {
+		t.Fatalf("err = %v, muốn ErrAlreadyClaimed", err)
+	}
+
+	// Vẫn còn đủ chỗ cho slotCount-1 user khác.
+	for i := 0; i < slotCount-1; i++ {
+		if err := sv.Claim(ctx, seed.VoucherCode, bson.NewObjectID()); err != nil {
+			t.Fatalf("user thứ %d bị từ chối sớm: %v", i+2, err)
+		}
+	}
+	n, _ := vr.CountClaims(ctx, vid)
+	if n != int64(slotCount) {
+		t.Fatalf("tổng claim = %d, muốn %d — slot bị nuốt mất", n, slotCount)
+	}
+}
