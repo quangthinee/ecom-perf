@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/quangthine/ecom-perf/internal/cache"
 	"github.com/quangthine/ecom-perf/internal/config"
 	"github.com/quangthine/ecom-perf/internal/repo"
 	"github.com/quangthine/ecom-perf/internal/service"
@@ -32,9 +33,23 @@ func main() {
 	}
 	defer store.Close(ctx)
 
+	rdb, err := cache.Connect(ctx, cfg.RedisAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer rdb.Close()
+
+	var userCache service.UserCache
+	if cfg.SessionCache {
+		userCache = cache.NewSession(rdb, cache.SessionTTL)
+		log.Printf("chủ đề #3: BẬT session cache")
+	} else {
+		log.Printf("chủ đề #3: TẮT session cache (mỗi request 2 query Mongo)")
+	}
+
 	deps := httptransport.Deps{
 		Catalog: service.NewCatalog(repo.NewCatalog(store)),
-		Auth:    service.NewAuth(repo.NewAuth(store), nil), // Task 8 thay nil bằng cache
+		Auth:    service.NewAuth(repo.NewAuth(store), userCache),
 	}
 	log.Printf("HTTP listening on %s", cfg.HTTPAddr)
 	if err := http.ListenAndServe(cfg.HTTPAddr, httptransport.NewRouter(deps)); err != nil {
