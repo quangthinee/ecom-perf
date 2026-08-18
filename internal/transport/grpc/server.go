@@ -45,6 +45,7 @@ func (s *catalogServer) ListProducts(ctx context.Context, req *pb.ListProductsRe
 		items[i] = &pb.Product{
 			Id: p.ID.Hex(), Name: p.Name, Price: p.Price,
 			CategoryId: p.CategoryID.Hex(), Sku: p.SKU,
+			CreatedAt: p.CreatedAt.UnixMilli(),
 		}
 	}
 	return &pb.ListProductsResponse{Items: items}, nil
