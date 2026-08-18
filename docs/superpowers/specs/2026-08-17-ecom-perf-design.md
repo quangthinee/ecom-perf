@@ -101,6 +101,7 @@ Chỉ **`products.categoryId`** được bật/tắt theo mode bench. Mọi inde
 - `categories.slug` unique
 - `users.email` unique
 - `sessions.token` unique
+- `vouchers.code` unique
 - `voucher_slots.{voucherId, userId}`
 - `user_vouchers.{userId, voucherId}` unique
 
