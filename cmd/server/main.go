@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"net"
 	"net/http"
 	"os"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/quangthine/ecom-perf/internal/config"
 	"github.com/quangthine/ecom-perf/internal/repo"
 	"github.com/quangthine/ecom-perf/internal/service"
+	grpctransport "github.com/quangthine/ecom-perf/internal/transport/grpc"
 	httptransport "github.com/quangthine/ecom-perf/internal/transport/http"
 )
 
@@ -57,14 +59,31 @@ func main() {
 
 	log.Printf("chủ đề #5: chế độ voucher = %s", cfg.VoucherMode)
 
+	// catalogSvc được dùng chung cho cả HTTP và gRPC — chủ đề #2 chỉ so
+	// sánh chi phí protocol, không so sánh hai đường truy vấn khác nhau.
+	catalogSvc := service.NewCatalog(repo.NewCatalog(store), prodCache)
+
 	deps := httptransport.Deps{
-		Catalog:       service.NewCatalog(repo.NewCatalog(store), prodCache),
+		Catalog:       catalogSvc,
 		Auth:          service.NewAuth(repo.NewAuth(store), userCache),
 		Order:         service.NewOrder(repo.NewOrder(store)),
 		Voucher:       service.NewVoucher(repo.NewVoucher(store), cfg.VoucherMode),
 		Admin:         service.NewAdmin(repo.NewCatalog(store), repo.NewOrder(store), repo.NewVoucher(store)),
 		AllowedOrigin: cfg.AdminOrigin,
 	}
+
+	lis, err := net.Listen("tcp", cfg.GRPCAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	grpcSrv := grpctransport.NewServer(catalogSvc)
+	go func() {
+		log.Printf("gRPC listening on %s", cfg.GRPCAddr)
+		if err := grpcSrv.Serve(lis); err != nil {
+			log.Fatal(err)
+		}
+	}()
+
 	log.Printf("HTTP listening on %s", cfg.HTTPAddr)
 	if err := http.ListenAndServe(cfg.HTTPAddr, httptransport.NewRouter(deps)); err != nil {
 		log.Fatal(err)
