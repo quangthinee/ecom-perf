@@ -32,6 +32,9 @@ func TestLoadDefaults(t *testing.T) {
 	if c.VoucherMode != config.VoucherBasic {
 		t.Errorf("VoucherMode = %q, muốn basic", c.VoucherMode)
 	}
+	if c.AdminOrigin != "http://localhost:5173" {
+		t.Errorf("AdminOrigin = %q, muốn http://localhost:5173", c.AdminOrigin)
+	}
 }
 
 func TestLoadFlagsOn(t *testing.T) {

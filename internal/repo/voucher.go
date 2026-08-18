@@ -98,3 +98,31 @@ func (v *Voucher) RecordClaim(ctx context.Context, userID, voucherID bson.Object
 func (v *Voucher) CountClaims(ctx context.Context, voucherID bson.ObjectID) (int64, error) {
 	return v.s.UserVouchers().CountDocuments(ctx, bson.M{"voucherId": voucherID})
 }
+
+// Create tạo voucher kèm đúng `quantity` slot trống. Slot phải có sẵn ngay từ
+// lúc tạo, vì chế độ Cải tiến của chủ đề #5 dựa hoàn toàn vào chúng.
+func (v *Voucher) Create(ctx context.Context, code string, percent, quantity int) (*domain.Voucher, error) {
+	vc := domain.Voucher{
+		ID: bson.NewObjectID(), Code: code,
+		DiscountPercent: percent, AvailableCount: quantity,
+	}
+	if _, err := v.s.Vouchers().InsertOne(ctx, vc); err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return nil, ErrDuplicate
+		}
+		return nil, err
+	}
+
+	slots := make([]any, quantity)
+	for i := range slots {
+		slots[i] = domain.VoucherSlot{
+			ID: bson.NewObjectID(), VoucherID: vc.ID, SlotIndex: i,
+		}
+	}
+	if _, err := v.s.VoucherSlots().InsertMany(ctx, slots); err != nil {
+		// Không để lại voucher không có slot — dọn rồi báo lỗi.
+		_, _ = v.s.Vouchers().DeleteOne(ctx, bson.M{"_id": vc.ID})
+		return nil, err
+	}
+	return &vc, nil
+}

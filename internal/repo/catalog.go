@@ -46,3 +46,11 @@ func (c *Catalog) ListProducts(ctx context.Context, categoryID *bson.ObjectID, o
 	}
 	return out, nil
 }
+
+func (c *Catalog) CountProducts(ctx context.Context, categoryID *bson.ObjectID) (int64, error) {
+	filter := bson.M{}
+	if categoryID != nil {
+		filter["categoryId"] = *categoryID
+	}
+	return c.s.Products().CountDocuments(ctx, filter)
+}

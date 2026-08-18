@@ -9,14 +9,34 @@ import (
 
 // Deps gom mọi phụ thuộc của tầng HTTP. Các task sau bổ sung field vào đây.
 type Deps struct {
-	Catalog *service.Catalog
-	Auth    *service.Auth
-	Order   *service.Order
-	Voucher *service.Voucher
+	Catalog       *service.Catalog
+	Auth          *service.Auth
+	Order         *service.Order
+	Voucher       *service.Voucher
+	Admin         *service.Admin
+	AllowedOrigin string
+}
+
+func cors(origin string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if origin != "" {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			}
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
+	r.Use(cors(d.AllowedOrigin))
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
@@ -39,6 +59,14 @@ func NewRouter(d Deps) http.Handler {
 		}
 		if d.Voucher != nil {
 			api.Post("/wallet/vouchers", d.handleClaimVoucher)
+		}
+		if d.Admin != nil {
+			api.Route("/admin", func(ad chi.Router) {
+				ad.Get("/products", d.handleAdminProducts)
+				ad.Get("/categories", d.handleAdminCategories)
+				ad.Get("/orders", d.handleAdminOrders)
+				ad.Post("/vouchers", d.handleAdminCreateVoucher)
+			})
 		}
 	})
 

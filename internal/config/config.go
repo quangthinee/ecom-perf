@@ -20,6 +20,8 @@ type Config struct {
 	SessionCache bool
 	QueryCache   bool
 	VoucherMode  string
+
+	AdminOrigin string
 }
 
 func Load() (Config, error) {
@@ -44,6 +46,7 @@ func Load() (Config, error) {
 		SessionCache: sessionCacheVal == "1",
 		QueryCache:   queryCacheVal == "1",
 		VoucherMode:  env("OPT_VOUCHER", VoucherBasic),
+		AdminOrigin:  env("ADMIN_ORIGIN", "http://localhost:5173"),
 	}
 	if c.VoucherMode != VoucherBasic && c.VoucherMode != VoucherSlot {
 		return Config{}, fmt.Errorf("OPT_VOUCHER=%q không hợp lệ, chỉ nhận %q hoặc %q",
