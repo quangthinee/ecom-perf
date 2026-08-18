@@ -89,7 +89,7 @@ k6 chạy **trên host, ngoài compose**, để không tranh CPU với các cont
 | `users` | 20.000 | `email`, `passwordHash` — pool token cho #3 và #5 |
 | `sessions` | theo user | `token`, `userId`, `expiresAt` |
 | `carts` | runtime | `items[]`, `createdAt` (guest cart) |
-| `orders` | runtime | `shipping{name,phone,address}`, `items[]`, `total`, `voucherCode`, `status` |
+| `orders` | runtime | `shipping{name,phone,address}`, `items[]`, `total`, `status` |
 | `vouchers` | 1 | `code: DEALHOT90`, `discountPercent: 90`, `availableCount: 500` |
 | `voucher_slots` | 500 | `voucherId`, `slotIndex`, `userId` (null = còn trống), `claimedAt` |
 | `user_vouchers` | runtime | `userId`, `voucherId` — **thước đo oversell** |
@@ -111,7 +111,7 @@ Guest    GET  /api/categories
          GET  /api/products?categoryId&offset&limit    ← endpoint chính của #1, #3, #4
          POST /api/cart
          POST /api/cart/:id/items
-         POST /api/orders                              {cartId, shipping, voucherCode?}
+         POST /api/orders                              {cartId, shipping}
 Auth     POST /api/auth/login → token
          POST /api/wallet/vouchers                     ← endpoint của #5
 Admin    GET  /api/admin/products
@@ -123,6 +123,11 @@ gRPC     Catalog.ListProducts
 ```
 
 Admin SPA (React + Vite) tiêu thụ các endpoint `/api/admin/*`.
+
+Áp mã giảm giá vào đơn hàng nằm ngoài phạm vi đề bài: đề chỉ yêu cầu admin
+*tạo* mã giảm giá số lượng có hạn và benchmark hành vi *nhận* mã đó vào ví
+(chủ đề #5, `POST /api/wallet/vouchers`) — không có yêu cầu nào về việc dùng
+voucher khi đặt hàng. Vì vậy `POST /api/orders` không nhận `voucherCode`.
 
 ## 6. Chi tiết 5 kịch bản bench
 

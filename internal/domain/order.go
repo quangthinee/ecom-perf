@@ -26,11 +26,10 @@ type Shipping struct {
 }
 
 type Order struct {
-	ID          bson.ObjectID `bson:"_id"         json:"id"`
-	Items       []CartItem    `bson:"items"       json:"items"`
-	Shipping    Shipping      `bson:"shipping"    json:"shipping"`
-	Total       int64         `bson:"total"       json:"total"`
-	VoucherCode string        `bson:"voucherCode" json:"voucherCode"`
-	Status      string        `bson:"status"      json:"status"`
-	CreatedAt   time.Time     `bson:"createdAt"   json:"createdAt"`
+	ID        bson.ObjectID `bson:"_id"       json:"id"`
+	Items     []CartItem    `bson:"items"     json:"items"`
+	Shipping  Shipping      `bson:"shipping"  json:"shipping"`
+	Total     int64         `bson:"total"     json:"total"`
+	Status    string        `bson:"status"    json:"status"`
+	CreatedAt time.Time     `bson:"createdAt" json:"createdAt"`
 }
