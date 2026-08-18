@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+main { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
+h1 { font-size: 1.25rem; }
+nav { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
+nav button { padding: .4rem .8rem; border: 1px solid currentColor; background: none; cursor: pointer; }
+nav button.active { font-weight: 600; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #8884; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, monospace; }
+.toolbar { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
+.card { display: grid; gap: .75rem; max-width: 24rem; }
+.card label { display: grid; gap: .25rem; }
+.err { color: #c00; }
+.ok { color: #070; }

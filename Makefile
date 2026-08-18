@@ -1,4 +1,4 @@
-.PHONY: up down infra build test seed logs proto
+.PHONY: up down infra build test seed logs proto admin
 infra:
 	docker compose up -d mongo redis
 up:
@@ -17,3 +17,5 @@ proto:
 	protoc --go_out=. --go_opt=module=github.com/quangthine/ecom-perf \
 	       --go-grpc_out=. --go-grpc_opt=module=github.com/quangthine/ecom-perf \
 	       proto/catalog.proto
+admin:
+	cd admin-web && npm run dev
