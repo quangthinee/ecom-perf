@@ -3,6 +3,7 @@ package repo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/quangthine/ecom-perf/internal/domain"
@@ -120,8 +121,22 @@ func (v *Voucher) Create(ctx context.Context, code string, percent, quantity int
 		}
 	}
 	if _, err := v.s.VoucherSlots().InsertMany(ctx, slots); err != nil {
-		// Không để lại voucher không có slot — dọn rồi báo lỗi.
-		_, _ = v.s.Vouchers().DeleteOne(ctx, bson.M{"_id": vc.ID})
+		// Không để lại voucher không có slot — dọn cả voucher lẫn slot rồi báo
+		// lỗi. InsertMany mặc định có thứ tự (ordered) và không atomic giữa các
+		// document, nên khi lỗi xảy ra giữa chừng có thể đã có N/quantity slot
+		// được ghi thành công — phải xoá theo voucherId để quét sạch số đó,
+		// không chỉ xoá voucher.
+		_, slotErr := v.s.VoucherSlots().DeleteMany(ctx, bson.M{"voucherId": vc.ID})
+		_, voucherErr := v.s.Vouchers().DeleteOne(ctx, bson.M{"_id": vc.ID})
+		// Lỗi InsertMany vẫn là lỗi chính trả về cho gọi phía trên; nếu việc dọn
+		// dẹp cũng lỗi, bọc thêm vào để không bị nuốt mất — nếu không, voucher
+		// và/hoặc slot mồ côi có thể còn sót lại trong DB mà không ai biết.
+		if slotErr != nil {
+			err = fmt.Errorf("%w (dọn slot cũng lỗi: %v)", err, slotErr)
+		}
+		if voucherErr != nil {
+			err = fmt.Errorf("%w (dọn voucher cũng lỗi: %v)", err, voucherErr)
+		}
 		return nil, err
 	}
 	return &vc, nil

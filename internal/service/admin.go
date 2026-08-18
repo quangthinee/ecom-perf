@@ -12,6 +12,10 @@ var ErrInvalidVoucher = errors.New("mã, phần trăm giảm hoặc số lượn
 
 const defaultOrderLimit = 50
 
+// Admin nhận thẳng *repo.Catalog thay vì *service.Catalog (là service đi kèm
+// Redis query cache). Đây là lựa chọn cố ý: trang quản trị không được phép trả
+// dữ liệu sản phẩm cũ từ cache, và cũng không nên tạo thêm entry trong cache
+// key space vốn dành cho khách hàng.
 type Admin struct {
 	catalog *repo.Catalog
 	order   *repo.Order
