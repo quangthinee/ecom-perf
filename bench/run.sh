@@ -1,16 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Bất kỳ lệnh nào thất bại ngoài những chỗ đã tự bắt lỗi sẽ in ra số dòng —
+# nếu không, một lần chạy 90 phút không giám sát có thể chết ở giữa chừng mà
+# không để lại dấu vết gì hơn "màn hình đứng im".
+trap 'echo "DỪNG ở dòng $LINENO" >&2' ERR
 
 TOPIC="${1:?dùng: run.sh <topic> <mode> <run-number>}"
 MODE="${2:?}"
 RUN="${3:?}"
+[[ "$RUN" =~ ^[0-9]+$ ]] || { echo "LỖI: run-number phải là số nguyên dương, nhận '$RUN'" >&2; exit 1; }
 
 cd "$(dirname "$0")/.."
 source bench/lib/mongo.sh
 
+redis_keyspace_stat() {
+  # $1 = hits|misses. Dùng cho chỉ số "cache hit ratio" thật của chủ đề #4 —
+  # đếm sống-sót của key products:* chỉ là proxy và đếm THIẾU miss mỗi khi
+  # một lần chạy sống lâu hơn QueryTTL (60s) và key bị tạo lại giữa chừng.
+  local stat
+  stat="$(docker compose exec -T redis redis-cli INFO stats | grep -F "keyspace_$1:" | tr -d '\r' | cut -d: -f2)"
+  echo "${stat:-0}"
+}
+
 RESULTS="bench/results"
 mkdir -p "$RESULTS"
 OUT="$RESULTS/$TOPIC-$MODE-run$RUN"
+
+# Xoá sạch mọi tàn dư của ĐÚNG bộ tên file này (kể cả file .part dở dang) từ
+# một lần thử trước — nếu không, một lần chạy bị ngắt giữa chừng trước đó có
+# thể để sót file trông như kết quả hợp lệ khi retry.
+rm -f "$OUT.json" "$OUT-meta.json" "$OUT.log" "$OUT.json.part" "$OUT-meta.json.part"
+
+# Kết quả đo được xuất ra "$OUT.json.part"/"$OUT-meta.json.part" và CHỈ được
+# mv sang tên cuối cùng ("$OUT.json"/"$OUT-meta.json") ở bước cuối cùng, sau
+# khi mọi chỉ số phụ đã thu xong. Điều này đảm bảo: một k6 bị ngắt giữa chừng
+# (đã xác nhận: vẫn ghi ra JSON hợp lệ về cú pháp chứa dữ liệu bộ phận, exit
+# 105) hoặc bất kỳ bước nào sau đó thất bại (redis hiccup, count_claims lỗi,
+# JSON hỏng...) đều KHÔNG BAO GIỜ để lại "$OUT.json" mà thiếu "-meta.json" —
+# đúng lỗ hổng khiến Task 7 không phân biệt được kết quả tốt với kết quả dở
+# dang. Trap EXIT dọn các file .part còn sót lại trên mọi đường thoát (thành
+# công thì chúng đã bị mv đi và không còn tồn tại nữa).
+trap 'rm -f "$OUT.json.part" "$OUT-meta.json.part"' EXIT
 
 # ── 1. Cấu hình theo chủ đề: khoá mọi biến trừ đúng một biến đang đo ──────────
 SESSION_CACHE=1
@@ -74,9 +104,16 @@ fi
 EXPECT_S5="chủ đề #5: chế độ voucher = $VOUCHER"
 
 assert_log() {
-  local label="$1" expect="$2"
-  if ! grep -qF -- "$expect" <<<"$API_LOGS"; then
-    echo "LỖI: log api KHÔNG khớp cấu hình mong đợi cho $label" >&2
+  local label="$1" expect="$2" count
+  # Yêu cầu ĐÚNG MỘT dòng khớp, không phải "ít nhất một". Hôm nay việc này
+  # đúng là nhờ force-recreate luôn xoá log của container cũ (đúng theo cấu
+  # trúc), nhưng grep -q "có tồn tại" chỉ đúng theo may rủi đó — nếu log bị
+  # gộp từ nhiều lần khởi động vì lý do nào khác, "ít nhất một" vẫn pass dù
+  # dòng khớp thuộc về một lần khởi động sai. Đếm chính xác biến giả định đó
+  # thành một khẳng định kiểm chứng được.
+  count="$(grep -cF -- "$expect" <<<"$API_LOGS" || true)"
+  if [ "$count" -ne 1 ]; then
+    echo "LỖI: log api có $count dòng khớp cấu hình mong đợi cho $label (cần đúng 1)" >&2
     echo "      kỳ vọng một dòng chứa: '$expect'" >&2
     echo "      --- log api hiện tại ---" >&2
     tail -n 20 <<<"$API_LOGS" >&2
@@ -118,12 +155,28 @@ redis_flush
 
 # ── 6. Đo mốc trước ─────────────────────────────────────────────────────────
 Q_BEFORE=$(opcounters_query)
+HITS_BEFORE=$(redis_keyspace_stat hits)
+MISSES_BEFORE=$(redis_keyspace_stat misses)
 
-# ── 7. Chạy thật ────────────────────────────────────────────────────────────
-k6 run --summary-export="$OUT.json" "$SCRIPT" >"$OUT.log" 2>&1
+# ── 7. Chạy thật — xuất ra .part, KHÔNG PHẢI tên cuối cùng ──────────────────
+set +e
+k6 run --summary-export="$OUT.json.part" "$SCRIPT" >"$OUT.log" 2>&1
+K6_EXIT=$?
+set -e
+if [ "$K6_EXIT" -ne 0 ]; then
+  echo "LỖI: k6 kết thúc với exit code $K6_EXIT khi đo $TOPIC/$MODE/lần $RUN." >&2
+  echo "      Đã xác nhận: k6 bị ngắt giữa chừng vẫn ghi ra JSON hợp lệ cú pháp" >&2
+  echo "      nhưng chứa dữ liệu bộ phận — nên KHÔNG ghi kết quả (file .part sẽ bị" >&2
+  echo "      dọn khi thoát, không bao giờ có tên cuối cùng)." >&2
+  echo "      --- 20 dòng cuối $OUT.log ───" >&2
+  tail -n 20 "$OUT.log" >&2
+  exit 1
+fi
 
 # ── 8. Thu chỉ số phụ ───────────────────────────────────────────────────────
 Q_AFTER=$(opcounters_query)
+HITS_AFTER=$(redis_keyspace_stat hits)
+MISSES_AFTER=$(redis_keyspace_stat misses)
 CLAIMS=$(count_claims)
 CACHE_KEYS=$(docker compose exec -T redis redis-cli EVAL "return #redis.call('keys','products:*')" 0 | tr -d '\r')
 
@@ -134,7 +187,7 @@ CACHE_KEYS=$(docker compose exec -T redis redis-cli EVAL "return #redis.call('ke
 # giống một lần đo thành công. Đọc trực tiếp metrics.checks trong JSON export
 # và cảnh báo lớn tiếng nếu tỉ lệ pass dưới ngưỡng an toàn.
 CHECKS_THRESHOLD=0.99
-if ! read -r CHECKS_PASSES CHECKS_FAILS CHECKS_RATE < <(python3 - "$OUT.json" <<'PY'
+if ! read -r CHECKS_PASSES CHECKS_FAILS CHECKS_RATE < <(python3 - "$OUT.json.part" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))['metrics']
 c = m.get('checks') or {}
@@ -145,7 +198,7 @@ rate = (passes / total) if total else 0.0
 print(passes, fails, f"{rate:.6f}")
 PY
 ); then
-  echo "LỖI: không đọc được metrics.checks từ $OUT.json — không thể xác nhận độ tin cậy của lần chạy này." >&2
+  echo "LỖI: không đọc được metrics.checks từ $OUT.json.part — không thể xác nhận độ tin cậy của lần chạy này." >&2
   exit 1
 fi
 CHECKS_TOTAL=$((CHECKS_PASSES + CHECKS_FAILS))
@@ -155,7 +208,7 @@ if [ "$(python3 -c "print(1 if float('$CHECKS_RATE') < $CHECKS_THRESHOLD else 0)
   echo "   !!! CẢNH BÁO: checks pass rate = $(python3 -c "print(f'{float(\"$CHECKS_RATE\")*100:.2f}')")% (< $(python3 -c "print(f'{$CHECKS_THRESHOLD*100:.0f}')")%, $CHECKS_FAILS/$CHECKS_TOTAL check fail) — xem $OUT.log, kết quả lần chạy này KHÔNG đáng tin." >&2
 fi
 
-cat > "$OUT-meta.json" <<EOF
+cat > "$OUT-meta.json.part" <<EOF
 {
   "topic": "$TOPIC",
   "mode": "$MODE",
@@ -167,6 +220,8 @@ cat > "$OUT-meta.json" <<EOF
   "mongoQueryDelta": $((Q_AFTER - Q_BEFORE)),
   "voucherClaims": $CLAIMS,
   "productCacheKeys": $CACHE_KEYS,
+  "queryCacheHits": $((HITS_AFTER - HITS_BEFORE)),
+  "queryCacheMisses": $((MISSES_AFTER - MISSES_BEFORE)),
   "checksPasses": $CHECKS_PASSES,
   "checksFails": $CHECKS_FAILS,
   "checksTotal": $CHECKS_TOTAL,
@@ -175,6 +230,10 @@ cat > "$OUT-meta.json" <<EOF
   "checksWarning": $CHECKS_WARNING
 }
 EOF
+
+# ── 9. CHỈ khi mọi bước trên đã xong: đưa file vào tên cuối cùng ────────────
+mv "$OUT.json.part" "$OUT.json"
+mv "$OUT-meta.json.part" "$OUT-meta.json"
 
 echo "   → $OUT.json"
 # Chỉ để hiển thị cho người vận hành xem nhanh — không phải nguồn số liệu
