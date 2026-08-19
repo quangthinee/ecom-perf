@@ -1,0 +1,229 @@
+<title>Năm Phép Đo Tối Ưu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<style>
+:root{
+  --ground:#FBFAF7; --raised:#FFFFFF; --ink:#1A1D24; --muted:#5C6270; --faint:#8A8F9C;
+  --line:#E2DFD8; --line-soft:#EFEDE7;
+  --base:#B5623A; --base-soft:#F0DFD5; --opt:#2A8C87; --opt-soft:#D6EAE8;
+  --alert:#B23A2E; --alert-soft:#F5DEDA;
+  --serif:"Source Serif 4",Georgia,serif;
+  --sans:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#14161C; --raised:#1B1E26; --ink:#E8E9EC; --muted:#A0A6B4; --faint:#767D8C;
+  --line:#2A2E38; --line-soft:#22262E;
+  --base:#D98A5F; --base-soft:#3A2A22; --opt:#4FBFB8; --opt-soft:#1C3230;
+  --alert:#E06A5B; --alert-soft:#3A2320;
+}}
+:root[data-theme="dark"]{
+  --ground:#14161C; --raised:#1B1E26; --ink:#E8E9EC; --muted:#A0A6B4; --faint:#767D8C;
+  --line:#2A2E38; --line-soft:#22262E;
+  --base:#D98A5F; --base-soft:#3A2A22; --opt:#4FBFB8; --opt-soft:#1C3230;
+  --alert:#E06A5B; --alert-soft:#3A2320;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+main{max-width:56rem;margin:0 auto;padding:4rem 1.5rem 6rem}
+h1,h2,h3{font-family:var(--serif);text-wrap:balance;margin:0}
+h1{font-size:clamp(2rem,5vw,3rem);font-weight:700;line-height:1.1;letter-spacing:-.02em}
+h2{font-size:1.65rem;font-weight:600;letter-spacing:-.01em}
+h3{font-size:1.1rem;font-weight:600;margin-top:2rem}
+p{margin:0;max-width:68ch}
+.lede{font-size:1.1rem;color:var(--muted);margin-top:1rem;max-width:60ch}
+.eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.stack{display:flex;flex-direction:column;gap:1rem}
+.stack-lg{display:flex;flex-direction:column;gap:2rem}
+header{border-bottom:1px solid var(--line);padding-bottom:2.5rem;margin-bottom:3rem}
+.meta{display:flex;flex-wrap:wrap;gap:.5rem 1.75rem;margin-top:2rem;font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.meta b{color:var(--ink);font-weight:500}
+section.topic{border-top:1px solid var(--line);padding-top:2.5rem;margin-top:3.5rem}
+.verdict{display:flex;flex-wrap:wrap;align-items:baseline;gap:.75rem 1.25rem;margin:1.5rem 0 .25rem}
+.big{font-family:var(--mono);font-size:clamp(2.5rem,7vw,4rem);font-weight:600;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big.won{color:var(--opt)} .big.bad{color:var(--alert)}
+.verdict-label{font-size:.95rem;color:var(--muted);max-width:26ch}
+.bars{display:flex;flex-direction:column;gap:.6rem;margin:1.75rem 0}
+.bar-row{display:grid;grid-template-columns:9.5rem 1fr 6.5rem;gap:.75rem;align-items:center}
+.bar-name{font-size:.85rem;color:var(--muted)}
+.track{background:var(--line-soft);border-radius:2px;height:1.5rem;overflow:hidden}
+.fill{height:100%;border-radius:2px}
+.fill.b{background:var(--base)} .fill.o{background:var(--opt)} .fill.a{background:var(--alert)}
+.bar-val{font-family:var(--mono);font-size:.85rem;text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;margin:1.5rem 0}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:34rem}
+th,td{padding:.55rem .75rem;text-align:right;border-bottom:1px solid var(--line-soft)}
+th:first-child,td:first-child{text-align:left}
+thead th{font-family:var(--mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:500;border-bottom-color:var(--line)}
+tbody td{font-family:var(--mono);font-variant-numeric:tabular-nums}
+tbody td:first-child{font-family:var(--sans)}
+tr.is-base td:first-child{color:var(--base)} tr.is-opt td:first-child{color:var(--opt)}
+.note{background:var(--raised);border:1px solid var(--line);border-left:3px solid var(--faint);padding:1rem 1.25rem;font-size:.9rem;color:var(--muted);margin:1.5rem 0;max-width:68ch}
+.note.warn{border-left-color:var(--alert)}
+.note b{color:var(--ink);font-weight:600}
+.chip{display:inline-block;font-family:var(--mono);font-size:.72rem;padding:.15rem .5rem;border-radius:3px;letter-spacing:.03em}
+.chip.b{background:var(--base-soft);color:var(--base)} .chip.o{background:var(--opt-soft);color:var(--opt)} .chip.a{background:var(--alert-soft);color:var(--alert)}
+footer{border-top:1px solid var(--line);margin-top:4rem;padding-top:2rem;font-size:.85rem;color:var(--muted)}
+code{font-family:var(--mono);font-size:.87em;background:var(--line-soft);padding:.1em .35em;border-radius:3px}
+ul{margin:0;padding-left:1.15rem;max-width:66ch}
+li{margin:.4rem 0}
+a{color:var(--opt)}
+</style>
+<main>
+<header>
+  <div class="eyebrow">Bài 4 · Optimization Practices</div>
+  <h1 style="margin-top:.75rem">Năm phép đo tối ưu</h1>
+  <p class="lede">Một hệ e-commerce tối giản, đo trước và sau ở năm kỹ thuật tối ưu. Ba trong số đó chỉ ra cùng một nút thắt. Một cái thắng ở chiều này mà không đổi ở chiều kia. Và cái cuối cùng cho thấy bản nhanh hơn lại là bản sai.</p>
+  <div class="meta">
+    <span><b>30</b> lần chạy · 10 cấu hình × 3</span>
+    <span><b>28</b> phút</span>
+    <span><b>0</b> cảnh báo checks</span>
+    <span>Apple M4 Pro · 12 nhân · 24 GB</span>
+    <span>api 2 cpu · mongo 2 cpu · redis 1 cpu</span>
+  </div>
+</header>
+
+<section class="stack">
+  <h2>Cách đọc bản báo cáo này</h2>
+  <p>Mỗi chủ đề giữ cố định mọi biến trừ đúng một biến đang đo. Tải theo đúng đề: 1000 VU cho chủ đề 1, 3, 4; 500 VU cho chủ đề 2 và 5; 20.000 request mỗi lần chạy. Trước mỗi lần đo có warm-up 30 giây, kết quả warm-up bị bỏ. Bảng lấy <b>median của 3 lần</b>.</p>
+  <p>Hai màu xuyên suốt tài liệu là hai nhánh thí nghiệm: <span class="chip b">Cơ bản</span> và <span class="chip o">Cải tiến</span>.</p>
+</section>
+
+<section class="topic stack">
+  <div class="eyebrow">Chủ đề 1</div>
+  <h2>Index trên trường lọc</h2>
+  <div class="verdict"><span class="big won">18,3×</span><span class="verdict-label">p95 giảm từ 3.514 ms xuống 192 ms. Thông lượng tăng 24,3 lần.</span></div>
+  <div class="bars">
+    <div class="bar-row"><span class="bar-name">Không index</span><span class="track"><span class="fill b" style="width:100%"></span></span><span class="bar-val">3.514 ms</span></div>
+    <div class="bar-row"><span class="bar-name">Có index</span><span class="track"><span class="fill o" style="width:5.5%"></span></span><span class="bar-val">192 ms</span></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Chế độ</th><th>p50</th><th>p95</th><th>p99</th><th>RPS</th><th>Docs quét</th></tr></thead>
+    <tbody>
+      <tr class="is-base"><td>Không index</td><td>2.708,63</td><td>3.513,99</td><td>4.002,65</td><td>355</td><td>3.801</td></tr>
+      <tr class="is-opt"><td>Có index</td><td>103,38</td><td>191,79</td><td>245,71</td><td>8.640</td><td>75</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Cơ chế không phải như đề bài giả định</h3>
+  <p>Đề mô tả "không index → COLLSCAN 15.000 document". <code>explain()</code> cho thấy <b>không nhánh nào quét toàn bộ collection</b>. Vì truy vấn sắp xếp theo <code>_id</code> và index <code>_id_</code> luôn tồn tại, MongoDB đi dọc <code>_id_</code> theo thứ tự — sort được miễn phí — rồi lọc dần và dừng sớm khi đủ 20 kết quả, chạm 3.801 document.</p>
+  <p>Khi có <code>categoryId_1</code>, Mongo lấy đúng 75 document khớp nhưng <b>phải SORT</b> vì index này không cho thứ tự <code>_id</code>. Lợi ích thật là đổi từ quét dừng-sớm-không-giới-hạn sang quét có-giới-hạn: chạm ít hơn <b>50,7 lần</b> số document. Và SORT chỉ xuất hiện ở nhánh cải tiến, không phải cả hai.</p>
+  <div class="note"><b>Đọc số cẩn thận.</b> Pool kết nối Mongo giới hạn 200 trong khi tải là 1000 VU, nên p95 chứa phần đáng kể là thời gian xếp hàng. Điều này khuếch đại khác biệt thật chứ không che giấu — nhánh chậm giữ kết nối lâu hơn nên hàng đợi dài hơn.</div>
+</section>
+
+<section class="topic stack">
+  <div class="eyebrow">Chủ đề 2</div>
+  <h2>HTTP/JSON so với gRPC/protobuf</h2>
+  <div class="verdict"><span class="big won">−44,1%</span><span class="verdict-label">byte truyền. Nhưng độ trễ gần như không đổi.</span></div>
+  <div class="bars">
+    <div class="bar-row"><span class="bar-name">HTTP/JSON</span><span class="track"><span class="fill b" style="width:100%"></span></span><span class="bar-val">3.343 MiB</span></div>
+    <div class="bar-row"><span class="bar-name">gRPC/protobuf</span><span class="track"><span class="fill o" style="width:55.9%"></span></span><span class="bar-val">1.869 MiB</span></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Chế độ</th><th>p50</th><th>p95</th><th>p99</th><th>RPS</th><th>Dữ liệu nhận</th></tr></thead>
+    <tbody>
+      <tr class="is-base"><td>HTTP/JSON</td><td>1.201,19</td><td>3.201,97</td><td>4.517,77</td><td>386</td><td>3.343,45 MiB</td></tr>
+      <tr class="is-opt"><td>gRPC/protobuf</td><td>978,65</td><td>3.182,08</td><td>4.658,17</td><td>420</td><td>1.869,24 MiB</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ở phép đo này <b>lợi thế của gRPC gần như hoàn toàn nằm ở kích thước payload, không phải tốc độ</b>. Với 500 VU bắn vào container giới hạn 2 CPU, cả hai nhánh đều nghẽn ở phía server; chi phí encode và framing bị lấn át bởi thời gian chờ CPU. Trong môi trường mạng thật — qua Internet, hoặc tới client di động — việc giảm 44% byte mới chuyển hoá thành độ trễ.</p>
+  <div class="note warn"><b>Một con số đã bị đính chính.</b> Phép đo sơ bộ cho ra 48%. Con số đó sai: JSON chở thêm field <code>createdAt</code> mà schema protobuf không khai — 39 byte × 1.000 item, tức 22,3% payload JSON. Đã thêm <code>created_at</code> vào proto để hai nhánh chở đúng cùng lượng thông tin. Khi so sánh hai cách mã hoá, phải kiểm rằng chúng đang mã hoá cùng một thứ.</div>
+</section>
+
+<section class="topic stack">
+  <div class="eyebrow">Chủ đề 3</div>
+  <h2>Cache session ở Redis</h2>
+  <div class="verdict"><span class="big won">−63,3%</span><span class="verdict-label">query Mongo. Thông lượng +30,6%, nhưng p95 gần như đứng yên.</span></div>
+  <div class="bars">
+    <div class="bar-row"><span class="bar-name">Auth qua Mongo</span><span class="track"><span class="fill b" style="width:100%"></span></span><span class="bar-val">60.002</span></div>
+    <div class="bar-row"><span class="bar-name">Auth qua Redis</span><span class="track"><span class="fill o" style="width:36.7%"></span></span><span class="bar-val">22.002</span></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Chế độ</th><th>p50</th><th>p95</th><th>p99</th><th>RPS</th><th>Query Mongo</th></tr></thead>
+    <tbody>
+      <tr class="is-base"><td>Auth qua Mongo</td><td>157,44</td><td>213,73</td><td>269,06</td><td>6.188</td><td>60.002</td></tr>
+      <tr class="is-opt"><td>Auth qua Redis</td><td>104,36</td><td>205,46</td><td>293,36</td><td>8.084</td><td>22.002</td></tr>
+    </tbody>
+  </table></div>
+  <p>Con số 60.002 khớp chính xác lý thuyết: 20.000 request × 3 query (2 cho auth, 1 cho listing). Bật cache còn 22.002 — đúng 20.000 listing cộng khoảng 2.000 lần miss ban đầu, mỗi VU miss một lần rồi hit mãi.</p>
+  <p>Điểm đáng chú ý: <b>p95 gần như không đổi trong khi RPS tăng 31%</b>. Cache xoá được hai phần ba tải khỏi Mongo, nâng thông lượng rõ rệt, nhưng độ trễ đuôi ở 1000 VU bị chi phối bởi hàng đợi kết nối chứ không phải chi phí từng query. Cache giúp hệ thống <i>phục vụ được nhiều hơn</i>, không giúp request chậm nhất <i>nhanh hơn</i>.</p>
+  <div class="note warn"><b>Một phép đo đã bị loại bỏ.</b> Trong quá trình dựng có một lần đo cho "giảm 62%" bằng cách dùng một token lặp lại 20 lần — kịch bản benchmark không tái tạo, nên con số không được dùng. Nghiêm trọng hơn: script ban đầu dùng token khác nhau cho <i>mỗi</i> iteration (20.000 token cho đúng 20.000 iteration), khiến cache miss 100% và chủ đề này đo <i>ngược</i> thứ nó định đo. Đã sửa thành mỗi VU giữ một token — mô hình đúng của "1000 người dùng đồng thời, mỗi người khoảng 20 request".</div>
+</section>
+
+<section class="topic stack">
+  <div class="eyebrow">Chủ đề 4</div>
+  <h2>Cache kết quả truy vấn</h2>
+  <div class="verdict"><span class="big won">−88,2%</span><span class="verdict-label">query Mongo. Đây là chủ đề duy nhất cải thiện cả độ trễ đuôi lẫn thông lượng.</span></div>
+  <div class="bars">
+    <div class="bar-row"><span class="bar-name">Đọc Mongo</span><span class="track"><span class="fill b" style="width:100%"></span></span><span class="bar-val">22.003</span></div>
+    <div class="bar-row"><span class="bar-name">Cache Redis</span><span class="track"><span class="fill o" style="width:11.8%"></span></span><span class="bar-val">2.607</span></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Chế độ</th><th>p50</th><th>p95</th><th>p99</th><th>RPS</th><th>Query Mongo</th></tr></thead>
+    <tbody>
+      <tr class="is-base"><td>Đọc Mongo</td><td>209,03</td><td>480,44</td><td>596,31</td><td>3.856</td><td>22.003</td></tr>
+      <tr class="is-opt"><td>Cache Redis</td><td>120,52</td><td>279,20</td><td>417,33</td><td>6.539</td><td>2.607</td></tr>
+    </tbody>
+  </table></div>
+  <p>p95 giảm 41,9%, RPS tăng 69,6%. Hiệu quả nhất trong bốn chủ đề tối ưu hiệu năng, vì nó loại bỏ chính công việc nặng nhất: truy vấn trả về 100 document thay vì 20.</p>
+  <div class="note"><b>Ba điều cần nói rõ.</b>
+  <ul>
+    <li>Hit ratio đo được (95–96%) lấy từ <code>INFO stats</code> <i>toàn cục</i> của Redis, mà session cache bật ở cả hai nhánh theo spec — nên phần lớn hit đến từ session lookup. Đó <b>không</b> phải hit ratio riêng của query cache. Thước đo trung thực là delta query Mongo.</li>
+    <li>Không gian key chỉ khoảng 200 (mỗi danh mục một key, <code>offset</code>/<code>limit</code> cố định theo đúng ví dụ của đề). Đây là kịch bản lý tưởng hoá; traffic thật với nhiều tổ hợp phân trang sẽ cho hit ratio thấp hơn nhiều.</li>
+    <li><code>InvalidateProducts</code> tồn tại và có test nhưng <b>không có caller trong production</b>, vì admin không có endpoint sửa sản phẩm. Không có lần invalidation nào chạy trong lúc đo.</li>
+  </ul></div>
+</section>
+
+<section class="topic stack">
+  <div class="eyebrow">Chủ đề 5</div>
+  <h2>Cấp phát voucher có hạn mức</h2>
+  <div class="verdict"><span class="big bad">671</span><span class="verdict-label">voucher giảm 90% được phát ra, trên hạn mức 500. Bản nhanh hơn là bản sai.</span></div>
+  <div class="bars">
+    <div class="bar-row"><span class="bar-name">Đọc rồi <code>$inc</code></span><span class="track"><span class="fill a" style="width:100%"></span></span><span class="bar-val">671</span></div>
+    <div class="bar-row"><span class="bar-name">Slot atomic</span><span class="track"><span class="fill o" style="width:74.5%"></span></span><span class="bar-val">500</span></div>
+  </div>
+  <div class="scroll"><table>
+    <thead><tr><th>Chế độ</th><th>p50</th><th>p95</th><th>p99</th><th>RPS</th><th>Voucher phát ra</th></tr></thead>
+    <tbody>
+      <tr class="is-base"><td>Đọc rồi $inc</td><td>62,84</td><td>97,40</td><td>110,96</td><td>8.998</td><td>671 · vượt +171</td></tr>
+      <tr class="is-opt"><td>Slot atomic</td><td>82,39</td><td>112,47</td><td>464,47</td><td>6.198</td><td>500 · đúng</td></tr>
+    </tbody>
+  </table></div>
+  <p>Bản Cơ bản nhanh hơn 13% ở p95 và cao hơn 45% về RPS — và phát thừa <b>171 voucher giảm 90%</b>. Bản Cải tiến chậm hơn và đúng tuyệt đối, ở mọi lần chạy.</p>
+  <p>Nguyên nhân là lỗ hổng TOCTOU kinh điển: <code>claimBasic</code> đọc <code>availableCount &gt; 0</code> rồi mới <code>$inc</code> ở một thao tác riêng. Giữa hai bước có khoảng trống, và dưới 500 VU đồng thời nhiều goroutine cùng đọc được "còn hàng" rồi cùng trừ. Bản slot dùng <code>findOneAndUpdate</code> trên một slot còn trống — atomic ở mức document, nên số lần thành công không bao giờ vượt số slot đã tạo sẵn, bất kể mức đồng thời.</p>
+  <p>Trong test đơn vị với hạn mức 50 và 1000 goroutine, chênh lệch còn kịch tính hơn: bản Cơ bản phát ra 667–1000 voucher, bản Cải tiến phát ra đúng 50, năm lần chạy liên tiếp.</p>
+  <div class="note warn"><b>Ba điều phải nói rõ để không hiểu sai bảng số.</b>
+  <ul>
+    <li>Tỉ lệ "lỗi" khoảng 97% ở cả hai nhánh <b>không phải lỗi</b>. Đó là <code>http_req_failed</code> đếm mọi phản hồi không phải 2xx. Sau khi 500 voucher đầu được nhận, 19.500 request còn lại đúng ra <i>phải</i> nhận <code>410 Gone</code> hoặc <code>409 Conflict</code>. Cả 30 lần chạy đều đạt 100% check hợp lệ.</li>
+    <li>Nhánh Cải tiến <b>đang bị thiệt</b> trong phép đo: <code>findOneAndUpdate</code> sắp xếp theo <code>slotIndex</code> trong khi index có sẵn là <code>{voucherId, userId}</code>, nên mỗi lần claim phải SORT nhỏ. Độ trễ của nó không phải đặc tính cố hữu của phương pháp.</li>
+    <li>RPS tổng bị chi phối bởi đường "hết hàng": 19.500 trong 20.000 iteration chạy sau khi voucher đã hết, ở đó bản Cơ bản tốn 1 thao tác Mongo còn bản slot tốn 2.</li>
+  </ul></div>
+</section>
+
+<section class="topic stack">
+  <h2>Hai sai lệch so với đề bài</h2>
+  <h3><code>$upsert</code> của MongoDB không tồn tại</h3>
+  <p>Thứ gần nhất là <i>option</i> <code>upsert: true</code>, thường đi cùng <code>$setOnInsert</code>. Quan trọng hơn: <code>upsert: true</code> kèm unique index <code>{voucherId, userId}</code> chỉ chặn được việc <b>cùng một user nhận hai lần</b>; nó không chặn được việc phát vượt trần 500, vì mỗi user là một key khác nhau nên upsert luôn thành công. Giải pháp áp dụng bám vế còn lại của đề — "tạo sẵn 500 slot voucher trong database" — dùng slot pre-allocate cộng <code>findOneAndUpdate</code> atomic để chặn trần, và giữ thêm unique index để chống nhận trùng.</p>
+  <h3>Dataset 15.000 sản phẩm nhỏ hơn ngưỡng khiến COLLSCAN thành nút thắt</h3>
+  <p>Với truy vấn sắp xếp theo <code>_id</code>, MongoDB không bao giờ chọn COLLSCAN — nó dùng index <code>_id_</code> sẵn có. Chênh lệch đo được vẫn rất lớn (18,3×) nên không cần chạy thêm biến thể 150.000 sản phẩm, nhưng cơ chế khác với điều đề bài mô tả, và chủ đề 1 ở trên đã trình bày đúng cơ chế thật.</p>
+</section>
+
+<section class="topic stack">
+  <h2>Khi nào đáng làm</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Chủ đề</th><th style="text-align:left">Kết quả</th><th style="text-align:left">Đáng làm khi</th></tr></thead>
+    <tbody>
+      <tr><td>1 · Index</td><td style="text-align:left;font-family:var(--sans)">p95 −94,5%, RPS ×24,3</td><td style="text-align:left;font-family:var(--sans)"><b>Luôn luôn.</b> Chi phí gần bằng 0, lợi ích lớn nhất. Làm trước khi nghĩ đến cache.</td></tr>
+      <tr><td>2 · gRPC</td><td style="text-align:left;font-family:var(--sans)">byte −44,1%, độ trễ ngang nhau</td><td style="text-align:left;font-family:var(--sans)">Khi <b>băng thông</b> là ràng buộc. Nghẽn ở CPU server thì đổi protocol không giúp gì.</td></tr>
+      <tr><td>3 · Session cache</td><td style="text-align:left;font-family:var(--sans)">query −63,3%, RPS +30,6%</td><td style="text-align:left;font-family:var(--sans)">Khi DB là nút thắt và một user gửi nhiều request. Nâng thông lượng, không rút ngắn đuôi.</td></tr>
+      <tr><td>4 · Query cache</td><td style="text-align:left;font-family:var(--sans)">query −88,2%, p95 −41,9%</td><td style="text-align:left;font-family:var(--sans)">Khi có tập truy vấn nóng lặp lại. Đổi lại là dữ liệu cũ trong TTL và gánh nặng invalidation.</td></tr>
+      <tr><td>5 · Cấp phát atomic</td><td style="text-align:left;font-family:var(--sans)">chậm hơn 13%, nhưng <b>đúng</b></td><td style="text-align:left;font-family:var(--sans)"><b>Luôn luôn, khi có hạn mức.</b> Không phải đánh đổi hiệu năng mà là nhanh-và-sai với chậm-và-đúng.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ba trong năm phép đo (1, 3, 4) chỉ ra cùng một nút thắt: <b>lượng công việc đẩy xuống database</b>, không phải tầng ứng dụng. Chủ đề 2 cho thấy một tối ưu có thể thắng rõ ràng ở một chiều mà hoàn toàn không đổi ở chiều khác, tuỳ chỗ đang nghẽn. Và chủ đề 5 cho thấy chỉ số quan trọng nhất đôi khi không phải hiệu năng.</p>
+</section>
+
+<footer>
+  <p>Số liệu sinh từ <code>bench/summarize.mjs</code> trên 30 file kết quả k6 thô. Mỗi cấu hình chạy 3 lần, bảng lấy median. Bằng chứng <code>explain()</code> lưu tại <code>bench/results/01-explain-{basic,opt}.json</code>.</p>
+</footer>
+</main>
