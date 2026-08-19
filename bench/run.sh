@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-set -euo pipefail
-# Bất kỳ lệnh nào thất bại ngoài những chỗ đã tự bắt lỗi sẽ in ra số dòng —
-# nếu không, một lần chạy 90 phút không giám sát có thể chết ở giữa chừng mà
-# không để lại dấu vết gì hơn "màn hình đứng im".
+set -Eeuo pipefail
+# -E (errtrace) bắt buộc phải có: không có nó, bash KHÔNG kế thừa trap ERR
+# vào trong function — mà gần như toàn bộ phần thao tác Mongo/Redis (mọi hàm
+# nguồn từ bench/lib/mongo.sh, cộng redis_keyspace_stat() dưới đây) chạy bên
+# trong function. Thiếu -E, một lỗi tạm thời ở đó vẫn dừng script đúng (nhờ
+# -e) nhưng không in "DỪNG ở dòng N" — lại tái tạo đúng vấn đề "màn hình
+# đứng im" mà Important 4 tồn tại để sửa.
 trap 'echo "DỪNG ở dòng $LINENO" >&2' ERR
 
 TOPIC="${1:?dùng: run.sh <topic> <mode> <run-number>}"
@@ -232,8 +235,14 @@ cat > "$OUT-meta.json.part" <<EOF
 EOF
 
 # ── 9. CHỈ khi mọi bước trên đã xong: đưa file vào tên cuối cùng ────────────
-mv "$OUT.json.part" "$OUT.json"
+# Thứ tự CỐ Ý: mv meta TRƯỚC, mv json SAU. Hai lệnh mv này atomic riêng lẻ
+# nhưng không atomic cùng nhau — nếu tiến trình bị giết giữa hai lệnh
+# (SIGKILL, mất điện), trạng thái còn lại phải là "-meta.json mồ côi", VÌ
+# glob/regex của Task 7 chỉ khớp *.json và bỏ qua *-meta.json mồ côi; nếu để
+# ngược lại, "$OUT.json" mồ côi (không có -meta.json) chính là lỗ hổng
+# Critical 1 tồn tại để chặn. ĐỪNG đổi lại thứ tự này.
 mv "$OUT-meta.json.part" "$OUT-meta.json"
+mv "$OUT.json.part" "$OUT.json"
 
 echo "   → $OUT.json"
 # Chỉ để hiển thị cho người vận hành xem nhanh — không phải nguồn số liệu

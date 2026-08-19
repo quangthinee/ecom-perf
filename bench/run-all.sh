@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+# -E (errtrace): không có nó, trap ERR không kế thừa vào các hàm nguồn từ
+# bench/lib/mongo.sh (mongo_eval, index_state, ...) mà guard session của
+# script này gọi trực tiếp — thiếu -E, một lỗi Mongo tạm thời ở đó vẫn dừng
+# đúng (nhờ -e) nhưng không in ra vị trí.
 trap 'echo "DỪNG ở dòng $LINENO" >&2' ERR
 cd "$(dirname "$0")/.."
 source bench/lib/mongo.sh
