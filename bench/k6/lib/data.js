@@ -20,3 +20,12 @@ export function pickCategory() {
 export function uniqueToken() {
   return tokens[exec.scenario.iterationInTest % tokens.length]
 }
+
+// Mỗi VU bốc MỘT token lúc khởi tạo và dùng lại cho mọi iteration của nó.
+// Với 1000 VU x 20 iteration, đây chính là "1000 CCR / 20k request" của đề:
+// 1000 người dùng đồng thời, mỗi người gửi khoảng 20 request. Đó cũng là lý do
+// session cache tồn tại — một user gửi nhiều request, không phải mỗi request
+// một user. Dùng uniqueToken() ở đây sẽ khiến cache miss 100% và đo ngược.
+export function perVuToken() {
+  return tokens[(exec.vu.idInTest - 1) % tokens.length]
+}
