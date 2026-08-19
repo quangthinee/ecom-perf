@@ -77,10 +77,11 @@ a{color:var(--opt)}
   <p class="lede">Một hệ e-commerce tối giản, đo trước và sau ở năm kỹ thuật tối ưu. Ba trong số đó chỉ ra cùng một nút thắt. Một cái thắng ở chiều này mà không đổi ở chiều kia. Và cái cuối cùng cho thấy bản nhanh hơn lại là bản sai.</p>
   <div class="meta">
     <span><b>30</b> lần chạy · 10 cấu hình × 3</span>
-    <span><b>28</b> phút</span>
+    <span><b>28</b> phút · cửa sổ đo 2,2–56 s tuỳ chủ đề</span>
     <span><b>0</b> cảnh báo checks</span>
     <span>Apple M4 Pro · 12 nhân · 24 GB</span>
-    <span>api 2 cpu · mongo 2 cpu · redis 1 cpu</span>
+    <span>api 2 cpu/1g · mongo 2 cpu/2g · redis 1 cpu/512m</span>
+    <span>Docker 28.0.4 · Compose v2.34 · k6 v2.2.0 · Go 1.24.5</span>
   </div>
 </header>
 
@@ -145,7 +146,7 @@ a{color:var(--opt)}
       <tr class="is-opt"><td>Auth qua Redis</td><td>104,36</td><td>205,46</td><td>293,36</td><td>8.084</td><td>22.002</td></tr>
     </tbody>
   </table></div>
-  <p>Con số 60.002 khớp chính xác lý thuyết: 20.000 request × 3 query (2 cho auth, 1 cho listing). Bật cache còn 22.002 — đúng 20.000 listing cộng khoảng 2.000 lần miss ban đầu, mỗi VU miss một lần rồi hit mãi.</p>
+  <p>Con số 60.002 khớp chính xác lý thuyết: 20.000 request × 3 query (2 cho auth, 1 cho listing). Bật cache còn 22.002 — đúng 20.000 listing cộng <b>1.000 lần miss × 2 query = 2.000 query</b> (1.000 VU, mỗi VU miss đúng một lần rồi hit mãi).</p>
   <p>Điểm đáng chú ý: <b>p95 gần như không đổi trong khi RPS tăng 31%</b>. Cache xoá được hai phần ba tải khỏi Mongo, nâng thông lượng rõ rệt, nhưng độ trễ đuôi ở 1000 VU bị chi phối bởi hàng đợi kết nối chứ không phải chi phí từng query. Cache giúp hệ thống <i>phục vụ được nhiều hơn</i>, không giúp request chậm nhất <i>nhanh hơn</i>.</p>
   <div class="note warn"><b>Một phép đo đã bị loại bỏ.</b> Trong quá trình dựng có một lần đo cho "giảm 62%" bằng cách dùng một token lặp lại 20 lần — kịch bản benchmark không tái tạo, nên con số không được dùng. Nghiêm trọng hơn: script ban đầu dùng token khác nhau cho <i>mỗi</i> iteration (20.000 token cho đúng 20.000 iteration), khiến cache miss 100% và chủ đề này đo <i>ngược</i> thứ nó định đo. Đã sửa thành mỗi VU giữ một token — mô hình đúng của "1000 người dùng đồng thời, mỗi người khoảng 20 request".</div>
 </section>
@@ -165,11 +166,11 @@ a{color:var(--opt)}
       <tr class="is-opt"><td>Cache Redis</td><td>120,52</td><td>279,20</td><td>417,33</td><td>6.539</td><td>2.607</td></tr>
     </tbody>
   </table></div>
-  <p>p95 giảm 41,9%, RPS tăng 69,6%. Hiệu quả nhất trong bốn chủ đề tối ưu hiệu năng, vì nó loại bỏ chính công việc nặng nhất: truy vấn trả về 100 document thay vì 20.</p>
+  <p>p95 giảm 41,9%, RPS tăng 69,6%. Đây là tối ưu hiệu quả nhất <b>áp lên một hệ đã đánh index đúng</b> — chủ đề 2 đến 5 đều chạy với index đã bật — vì nó loại bỏ công việc nặng nhất còn lại: truy vấn trả về 100 document thay vì 20. Xét toàn bộ, chủ đề 1 vẫn mang lại lợi ích lớn nhất.</p>
   <div class="note"><b>Ba điều cần nói rõ.</b>
   <ul>
-    <li>Hit ratio đo được (95–96%) lấy từ <code>INFO stats</code> <i>toàn cục</i> của Redis, mà session cache bật ở cả hai nhánh theo spec — nên phần lớn hit đến từ session lookup. Đó <b>không</b> phải hit ratio riêng của query cache. Thước đo trung thực là delta query Mongo.</li>
-    <li>Không gian key chỉ khoảng 200 (mỗi danh mục một key, <code>offset</code>/<code>limit</code> cố định theo đúng ví dụ của đề). Đây là kịch bản lý tưởng hoá; traffic thật với nhiều tổ hợp phân trang sẽ cho hit ratio thấp hơn nhiều.</li>
+    <li>Hit ratio 95–96% lấy từ <code>INFO stats</code> <i>toàn cục</i> của Redis, mà session cache bật ở cả hai nhánh theo spec — nên đó <b>không</b> phải hit ratio riêng của query cache. Nhưng tách được: nhánh Cơ bản là baseline thuần của session cache (19.000 hit / 1.000 miss, giống hệt ba lần chạy), nhánh Cải tiến có 38.369 hit tổng, nên query cache đóng góp 19.369 hit / 631 miss — <b>hit ratio riêng 97,0%</b>. Session chỉ chiếm 49,5% tổng hit.</li>
+    <li>Không gian key chỉ khoảng 200 (mỗi danh mục một key, <code>offset</code>/<code>limit</code> cố định theo đúng ví dụ của đề). Đây là kịch bản lý tưởng hoá; traffic thật với nhiều tổ hợp phân trang sẽ cho hit ratio thấp hơn nhiều. Khoảng cách còn lại so với trần <b>không</b> do TTL 60 giây — cửa sổ đo chỉ 3,1 giây — mà do khởi động lạnh: <code>redis_flush</code> chạy ngay trước khi đo nên 1.000 VU cùng dội vào 200 key rỗng.</li>
     <li><code>InvalidateProducts</code> tồn tại và có test nhưng <b>không có caller trong production</b>, vì admin không có endpoint sửa sản phẩm. Không có lần invalidation nào chạy trong lúc đo.</li>
   </ul></div>
 </section>
@@ -189,14 +190,15 @@ a{color:var(--opt)}
       <tr class="is-opt"><td>Slot atomic</td><td>82,39</td><td>112,47</td><td>464,47</td><td>6.198</td><td>500 · đúng</td></tr>
     </tbody>
   </table></div>
-  <p>Bản Cơ bản nhanh hơn 13% ở p95 và cao hơn 45% về RPS — và phát thừa <b>171 voucher giảm 90%</b>. Bản Cải tiến chậm hơn và đúng tuyệt đối, ở mọi lần chạy.</p>
+  <p>Bản Cơ bản có p95 thấp hơn 15,5% (97,40 so với 112,47 ms) và RPS cao hơn 45% — và phát thừa <b>171 voucher giảm 90%</b>. Bản Cải tiến chậm hơn và đúng tuyệt đối, ở mọi lần chạy.</p>
   <p>Nguyên nhân là lỗ hổng TOCTOU kinh điển: <code>claimBasic</code> đọc <code>availableCount &gt; 0</code> rồi mới <code>$inc</code> ở một thao tác riêng. Giữa hai bước có khoảng trống, và dưới 500 VU đồng thời nhiều goroutine cùng đọc được "còn hàng" rồi cùng trừ. Bản slot dùng <code>findOneAndUpdate</code> trên một slot còn trống — atomic ở mức document, nên số lần thành công không bao giờ vượt số slot đã tạo sẵn, bất kể mức đồng thời.</p>
-  <p>Trong test đơn vị với hạn mức 50 và 1000 goroutine, chênh lệch còn kịch tính hơn: bản Cơ bản phát ra 667–1000 voucher, bản Cải tiến phát ra đúng 50, năm lần chạy liên tiếp.</p>
+  <p>Trong test đơn vị với hạn mức 50 và 1000 goroutine, chênh lệch còn kịch tính hơn: bản Cơ bản phát ra 667–1000 voucher còn bản Cải tiến phát ra đúng 50, nhất quán qua chín lần chạy được ghi nhận.</p>
   <div class="note warn"><b>Ba điều phải nói rõ để không hiểu sai bảng số.</b>
   <ul>
-    <li>Tỉ lệ "lỗi" khoảng 97% ở cả hai nhánh <b>không phải lỗi</b>. Đó là <code>http_req_failed</code> đếm mọi phản hồi không phải 2xx. Sau khi 500 voucher đầu được nhận, 19.500 request còn lại đúng ra <i>phải</i> nhận <code>410 Gone</code> hoặc <code>409 Conflict</code>. Cả 30 lần chạy đều đạt 100% check hợp lệ.</li>
+    <li>Tỉ lệ "lỗi" khoảng 97% ở cả hai nhánh <b>không phải lỗi</b>. Đó là <code>http_req_failed</code> đếm mọi phản hồi không phải 2xx. Sau khi voucher được nhận hết, khoảng 19.300–19.500 request còn lại đúng ra <i>phải</i> nhận <code>410 Gone</code> hoặc <code>409 Conflict</code>. Cả 30 lần chạy đều đạt 100% check hợp lệ.</li>
     <li>Nhánh Cải tiến <b>đang bị thiệt</b> trong phép đo: <code>findOneAndUpdate</code> sắp xếp theo <code>slotIndex</code> trong khi index có sẵn là <code>{voucherId, userId}</code>, nên mỗi lần claim phải SORT nhỏ. Độ trễ của nó không phải đặc tính cố hữu của phương pháp.</li>
-    <li>RPS tổng bị chi phối bởi đường "hết hàng": 19.500 trong 20.000 iteration chạy sau khi voucher đã hết, ở đó bản Cơ bản tốn 1 thao tác Mongo còn bản slot tốn 2.</li>
+    <li>RPS tổng bị chi phối bởi đường "hết hàng": khoảng 19.300–19.500 trong 20.000 iteration chạy sau khi voucher đã hết, ở đó bản Cơ bản tốn 1 thao tác Mongo còn bản slot tốn 2.</li>
+    <li><b>p99 của nhánh slot (464 ms) gấp 4,1 lần p95 của chính nó (112 ms)</b> — số bất thường nhất trong báo cáo, ổn định qua cả ba lần chạy. Nhánh Cơ bản không có vách này. Khoảng 500 lần claim có tranh chấp chiếm đúng 2,5% của 20.000 iteration, tức rơi trọn vào dải p97,5–p100: p99 nằm <i>trong</i> cửa sổ tranh chấp còn p95 nằm ở cửa sổ đã hết hàng. Đây là chi phí thật của cấp phát atomic dưới tranh chấp.</li>
   </ul></div>
 </section>
 
@@ -216,8 +218,8 @@ a{color:var(--opt)}
       <tr><td>1 · Index</td><td style="text-align:left;font-family:var(--sans)">p95 −94,5%, RPS ×24,3</td><td style="text-align:left;font-family:var(--sans)"><b>Luôn luôn.</b> Chi phí gần bằng 0, lợi ích lớn nhất. Làm trước khi nghĩ đến cache.</td></tr>
       <tr><td>2 · gRPC</td><td style="text-align:left;font-family:var(--sans)">byte −44,1%, độ trễ ngang nhau</td><td style="text-align:left;font-family:var(--sans)">Khi <b>băng thông</b> là ràng buộc. Nghẽn ở CPU server thì đổi protocol không giúp gì.</td></tr>
       <tr><td>3 · Session cache</td><td style="text-align:left;font-family:var(--sans)">query −63,3%, RPS +30,6%</td><td style="text-align:left;font-family:var(--sans)">Khi DB là nút thắt và một user gửi nhiều request. Nâng thông lượng, không rút ngắn đuôi.</td></tr>
-      <tr><td>4 · Query cache</td><td style="text-align:left;font-family:var(--sans)">query −88,2%, p95 −41,9%</td><td style="text-align:left;font-family:var(--sans)">Khi có tập truy vấn nóng lặp lại. Đổi lại là dữ liệu cũ trong TTL và gánh nặng invalidation.</td></tr>
-      <tr><td>5 · Cấp phát atomic</td><td style="text-align:left;font-family:var(--sans)">chậm hơn 13%, nhưng <b>đúng</b></td><td style="text-align:left;font-family:var(--sans)"><b>Luôn luôn, khi có hạn mức.</b> Không phải đánh đổi hiệu năng mà là nhanh-và-sai với chậm-và-đúng.</td></tr>
+      <tr><td>4 · Query cache</td><td style="text-align:left;font-family:var(--sans)">query −88,2%, p95 −41,9%</td><td style="text-align:left;font-family:var(--sans)">Khi có tập truy vấn nóng lặp lại, <b>sau khi đã đánh index đúng</b>. Đổi lại là dữ liệu cũ trong TTL và gánh nặng invalidation.</td></tr>
+      <tr><td>5 · Cấp phát atomic</td><td style="text-align:left;font-family:var(--sans)">p95 cao hơn 15,5%, nhưng <b>đúng</b></td><td style="text-align:left;font-family:var(--sans)"><b>Luôn luôn, khi có hạn mức.</b> Không phải đánh đổi hiệu năng mà là nhanh-và-sai với chậm-và-đúng.</td></tr>
     </tbody>
   </table></div>
   <p>Ba trong năm phép đo (1, 3, 4) chỉ ra cùng một nút thắt: <b>lượng công việc đẩy xuống database</b>, không phải tầng ứng dụng. Chủ đề 2 cho thấy một tối ưu có thể thắng rõ ràng ở một chiều mà hoàn toàn không đổi ở chiều khác, tuỳ chỗ đang nghẽn. Và chủ đề 5 cho thấy chỉ số quan trọng nhất đôi khi không phải hiệu năng.</p>

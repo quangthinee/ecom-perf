@@ -1,6 +1,8 @@
 # Kết quả benchmark — ecom-perf
 
-_Sinh tự động bởi `bench/summarize.mjs` — không chỉnh sửa tay phần bảng biểu bên dưới, chạy lại script thay vì sửa trực tiếp._
+> ⚠️ **File này chứa phần phân tích viết tay.** `make report` / `node bench/summarize.mjs` sẽ **ghi đè toàn bộ**, xoá mất mục "Phân tích" ở cuối và thay thông tin máy đo bằng placeholder. Muốn sinh lại bảng số, hãy sao lưu file này trước.
+>
+> Phần bảng biểu sinh tự động bởi `bench/summarize.mjs`; phần phân tích viết tay.
 
 ## Môi trường đo
 
@@ -11,7 +13,11 @@ Giới hạn container (đọc từ `docker-compose.yml`): `api` 2 cpu / 1g · `
 
 k6 chạy trên host, ngoài compose, nên không tranh CPU với các container đã bị giới hạn. Toàn bộ 30 lần chạy hoàn tất trong 28 phút, 30/30 file kết quả khớp đủ cặp `.json` + `-meta.json`, không lần chạy nào bị gắn cảnh báo `checksWarning`.
 
-Mỗi cấu hình dự kiến chạy 3 lần, bảng dưới lấy **median**. Warm-up 30s/100 VUs trước mỗi lần, kết quả warm-up bị bỏ (spec mục 8).
+Mỗi cấu hình chạy 3 lần, bảng dưới lấy **median của từng chỉ số một cách độc lập** (nên p95 và RPS trong cùng một hàng có thể đến từ hai lần chạy khác nhau — thông lệ chuẩn, nêu ra để minh bạch). Warm-up 30s/100 VUs trước mỗi lần, kết quả warm-up bị bỏ (spec mục 8).
+
+**Độ dài cửa sổ đo.** Đề cố định 20.000 iteration chứ không cố định thời gian, nên cửa sổ đo dài rất khác nhau: `01-index`/không-index **56 s**, `02-protocol` **48–52 s**, còn lại **2,2–5,2 s**. Năm trong mười cấu hình được đo trong khoảng thời gian *ngắn hơn* pha warm-up 30 giây đứng trước nó. Hợp lệ theo spec (đề cố định số iteration), nhưng là ngữ cảnh quan trọng khi đọc p99 và RPS.
+
+**Độ phân tán giữa các lần chạy.** Median che mất biến động. Trường hợp lệch nhất là `01-index-basic`: p95 của ba lần là 4.408,87 / 3.513,99 / 3.501,33 ms — lần đầu cao hơn 25%, và vẫn đạt 100% check. Các cấu hình khác bám sát nhau hơn nhiều.
 
 ## Chủ đề #1 — DB Index
 
@@ -100,7 +106,7 @@ Nhưng `explain()` cho thấy cơ chế **không phải** "COLLSCAN → IXSCAN" 
 
 Lợi ích thật vì vậy là: đổi từ *quét `_id_` dừng sớm không giới hạn* sang *quét `categoryId_1` có giới hạn* — chạm ít hơn **50,7 lần** số document. Và SORT chỉ xuất hiện ở nhánh **cải tiến**, không phải cả hai.
 
-Bằng chứng đầy đủ trong `bench/results/01-explain-basic.json` và `01-explain-opt.json`.
+Bằng chứng đầy đủ trong `bench/results/01-explain-basic.json` và `01-explain-opt.json` (đo trên một danh mục cụ thể; 3.801 dao động theo danh mục được bốc, kỳ vọng lý thuyết ≈ 20/75 × 15.000 ≈ 4.000 nên mẫu này mang tính đại diện).
 
 *Lưu ý đọc số:* pool kết nối Mongo giới hạn 200 trong khi tải là 1000 VU, nên p95 chứa phần đáng kể là thời gian xếp hàng chờ kết nối. Điều này **khuếch đại** khác biệt thật chứ không che giấu nó — nhánh chậm giữ kết nối lâu hơn nên hàng đợi dài hơn.
 
@@ -109,7 +115,7 @@ Bằng chứng đầy đủ trong `bench/results/01-explain-basic.json` và `01-
 | | HTTP/JSON | gRPC/protobuf | Chênh |
 |---|---:|---:|---|
 | p95 | 3.201,97 ms | 3.182,08 ms | −0,6% (trong sai số) |
-| RPS | 386 | 420 | +8,8% |
+| RPS | 386,43 | 419,95 | +8,7% |
 | **Dữ liệu nhận** | **3.343,45 MiB** | **1.869,24 MiB** | **−44,1%** |
 
 Kết luận trung thực: ở phép đo này **lợi thế của gRPC gần như hoàn toàn nằm ở kích thước payload, không phải tốc độ.** Với 500 VU bắn vào container giới hạn 2 CPU, cả hai nhánh đều nghẽn ở phía server; chi phí encode/decode và framing của protocol bị lấn át bởi thời gian chờ CPU. Trong môi trường mạng thật — đặc biệt qua Internet hoặc giữa các datacenter — việc giảm 44% byte truyền mới chuyển hoá thành độ trễ.
@@ -125,7 +131,7 @@ Kết luận trung thực: ở phép đo này **lợi thế của gRPC gần nh�
 | RPS | 6.188 | 8.084 | **+30,6%** |
 | **Query Mongo** | **60.002** | **22.002** | **−63,3%** |
 
-Con số 60.002 khớp chính xác lý thuyết: 20.000 request × 3 query (2 cho auth + 1 cho listing). Bật cache còn 22.002 — đúng 20.000 listing cộng ~2.000 lần miss ban đầu (1.000 VU, mỗi VU miss một lần rồi hit mãi).
+Con số 60.002 khớp chính xác lý thuyết: 20.000 request × 3 query (2 cho auth + 1 cho listing). Bật cache còn 22.002 — đúng 20.000 listing cộng **1.000 lần miss × 2 query = 2.000 query** (1.000 VU, mỗi VU miss đúng một lần rồi hit mãi). Số miss 1.000 được ghi trực tiếp trong `-meta.json` của cả ba lần chạy.
 
 Điểm đáng chú ý: **p95 gần như không đổi trong khi RPS tăng 31%.** Cache xoá được 2/3 tải khỏi Mongo, nâng thông lượng rõ rệt, nhưng độ trễ đuôi ở 1000 VU bị chi phối bởi hàng đợi kết nối chứ không phải chi phí từng query. Nói cách khác: cache giúp *hệ thống phục vụ được nhiều hơn*, không giúp *request chậm nhất nhanh hơn*.
 
@@ -142,11 +148,11 @@ Con số 60.002 khớp chính xác lý thuyết: 20.000 request × 3 query (2 ch
 
 Đây là chủ đề duy nhất mà cache cải thiện **cả** độ trễ đuôi lẫn thông lượng một cách rõ rệt, vì nó loại bỏ chính công việc nặng nhất: truy vấn trả về 100 document thay vì 20.
 
-**Cảnh báo khi đọc bảng hit ratio ở trên (95,0% vs 96,0%).** Con số đó lấy từ `INFO stats` **toàn cục** của Redis, mà session cache bật ở *cả hai* nhánh theo đúng spec — nên phần lớn hit đến từ session lookup chứ không phải query cache. Nó **không phải** hit ratio riêng của query cache. Thước đo trung thực cho chủ đề này là delta query Mongo: 22.003 → 2.607.
+**Bảng hit ratio ở trên (95,0% vs 96,0%) không phải hit ratio của query cache.** Nó lấy từ `INFO stats` **toàn cục** của Redis, mà session cache bật ở *cả hai* nhánh theo đúng spec. Nhưng tách được chính xác: nhánh Cơ bản chính là baseline thuần của session cache — 19.000 hit / 1.000 miss, giống hệt cả ba lần chạy. Nhánh Cải tiến có 38.369 hit tổng, nên query cache đóng góp **19.369 hit / 631 miss, tức hit ratio riêng là 97,0%** (ba lần: 96,8% / 97,0% / 98,2%). Session chiếm 49,5% tổng hit — thiểu số, không phải phần lớn. Con số 97,0% bám khá sát dự đoán ~99,5% ở spec mục 6, và cao hơn con số 96,0% mà bảng toàn cục hiển thị.
 
 Hai điểm nữa cần nêu rõ:
 - Không gian key chỉ khoảng 200 (mỗi danh mục một key, `offset`/`limit` cố định theo đúng ví dụ của đề). Đây là kịch bản lý tưởng hoá; traffic thật với nhiều tổ hợp phân trang sẽ cho hit ratio thấp hơn nhiều.
-- TTL 60 giây nghĩa là key hết hạn *giữa* lần chạy, nên hit ratio quan sát được thấp hơn trần lý thuyết và thay đổi theo độ dài run.
+- Khoảng cách còn lại so với trần lý thuyết **không phải** do TTL 60 giây: cửa sổ đo của nhánh này chỉ **3,1 giây**, không key nào kịp hết hạn. Nguyên nhân thật là khởi động lạnh — `run.sh` gọi `redis_flush` ngay trước khi đo, nên 1.000 VU cùng lúc dội vào một không gian 200 key hoàn toàn rỗng. Số miss đo được (631 / 605 / 365) nằm trên sàn 200 key đúng như kỳ vọng của hiện tượng đua nhau nạp cache, chứ không phải hết hạn.
 - `InvalidateProducts` tồn tại và có test, nhưng **không có caller trong production** vì admin không có endpoint sửa/tạo sản phẩm. Không có lần invalidation nào chạy trong lúc đo. Điều này ổn với phạm vi đề bài, nhưng cần nói ra thay vì để người đọc suy đoán.
 
 ### Chủ đề #5 — Deal hot: bản nhanh hơn là bản sai
@@ -158,19 +164,21 @@ Hai điểm nữa cần nêu rõ:
 | **Voucher phát ra** | **671** | **500** |
 | **So với hạn mức 500** | **vượt +171 (+34%)** | **đúng 500** |
 
-**Đây là kết quả quan trọng nhất của cả bài tập.** Bản Cơ bản nhanh hơn 13% ở p95 và cao hơn 45% về RPS — và phát thừa 171 voucher giảm 90%. Bản Cải tiến chậm hơn và đúng tuyệt đối, ở mọi lần chạy.
+**Đây là kết quả quan trọng nhất của cả bài tập.** Bản Cơ bản có p95 thấp hơn 15,5% (97,40 so với 112,47 ms) và RPS cao hơn 45% — và phát thừa 171 voucher giảm 90%. Bản Cải tiến chậm hơn và đúng tuyệt đối, ở mọi lần chạy.
 
 Nguyên nhân là một lỗ hổng TOCTOU kinh điển: `claimBasic` đọc `availableCount > 0` rồi mới `$inc` ở một thao tác riêng. Giữa hai bước có một khoảng trống, và dưới 500 VU đồng thời nhiều goroutine cùng đọc được "còn hàng" rồi cùng trừ. Bản slot dùng `findOneAndUpdate` trên một slot còn trống — atomic ở mức document, nên số lần thành công không bao giờ vượt số slot đã tạo sẵn, bất kể mức đồng thời.
 
-Trong test đơn vị với hạn mức 50 và 1000 goroutine, chênh lệch còn kịch tính hơn: bản Cơ bản phát ra 667–1000 voucher, bản Cải tiến phát ra đúng 50, năm lần chạy liên tiếp.
+Trong test đơn vị với hạn mức 50 và 1000 goroutine, chênh lệch còn kịch tính hơn: bản Cơ bản phát ra 667–1000 voucher còn bản Cải tiến phát ra đúng 50, nhất quán qua chín lần chạy được ghi nhận.
 
 **Ba điều phải nói rõ để không hiểu sai bảng số:**
 
-1. **Tỉ lệ "lỗi" ~97% ở cả hai nhánh không phải lỗi.** Đó là `http_req_failed` đếm mọi phản hồi không phải 2xx. Sau khi 500 voucher đầu được nhận, 19.500 request còn lại đúng ra *phải* nhận `410 Gone` hoặc `409 Conflict`. Toàn bộ 30 lần chạy đều đạt 100% check hợp lệ, không lần nào bị gắn `checksWarning`.
+1. **Tỉ lệ "lỗi" ~97% ở cả hai nhánh không phải lỗi.** Đó là `http_req_failed` đếm mọi phản hồi không phải 2xx. Sau khi voucher được nhận hết, khoảng 19.300–19.500 request còn lại đúng ra *phải* nhận `410 Gone` hoặc `409 Conflict`. Toàn bộ 30 lần chạy đều đạt 100% check hợp lệ, không lần nào bị gắn `checksWarning`.
 
 2. **Nhánh Cải tiến đang bị thiệt trong phép đo.** `findOneAndUpdate` sắp xếp theo `slotIndex` trong khi index có sẵn là `{voucherId, userId}`, nên mỗi lần claim phải SORT nhỏ trên các slot còn trống. Độ trễ của nhánh slot **không** phải đặc tính cố hữu của phương pháp; mở rộng index thành `{voucherId, userId, slotIndex}` sẽ xoá phần này.
 
-3. **RPS tổng bị chi phối bởi đường "hết hàng", không phải đường tranh chấp.** 19.500 trong 20.000 iteration chạy sau khi voucher đã hết; ở đó bản Cơ bản tốn 1 thao tác Mongo còn bản slot tốn 2. Muốn so sánh chi phí thật của việc cấp phát, phải tách riêng cửa sổ 500 request đầu.
+3. **RPS tổng bị chi phối bởi đường "hết hàng", không phải đường tranh chấp.** Khoảng 19.300–19.500 trong 20.000 iteration chạy sau khi voucher đã hết; ở đó bản Cơ bản tốn 1 thao tác Mongo còn bản slot tốn 2. Muốn so sánh chi phí thật của việc cấp phát, phải tách riêng cửa sổ 500 request đầu.
+
+4. **p99 của nhánh slot (464 ms) gấp 4,1 lần p95 của chính nó (112 ms)** — con số bất thường nhất trong cả báo cáo, ổn định qua cả ba lần chạy (460 / 465 / 464 ms). Nhánh Cơ bản không có vách này (p95 97, p99 111). Lời giải thích nằm ngay trong cấu trúc phép đo và nó **củng cố** hai điểm trên: khoảng 500 lần claim có tranh chấp chiếm đúng 2,5% của 20.000 iteration, tức rơi trọn vào dải p97,5–p100. p99 vì vậy nằm *trong* cửa sổ tranh chấp còn p95 nằm ở cửa sổ đã hết hàng. Đây là chi phí thật của cấp phát atomic dưới tranh chấp, chỉ lộ ra ở đuôi phân phối.
 
 ---
 
@@ -191,7 +199,7 @@ Với truy vấn sắp xếp theo `_id`, MongoDB không bao giờ chọn COLLSCA
 | 1 | DB Index | p95 −94,5%, RPS ×24,3 | **Luôn luôn.** Chi phí gần bằng 0, lợi ích lớn nhất trong cả năm. Đây là thứ cần làm trước khi nghĩ đến cache. |
 | 2 | gRPC | byte −44,1%, độ trễ ngang nhau | Khi **băng thông** là ràng buộc: giao tiếp giữa service qua mạng, client di động, payload lớn. Nếu nghẽn ở CPU server thì đổi protocol không giúp gì. |
 | 3 | Session cache | query Mongo −63,3%, RPS +30,6%, p95 −3,9% | Khi DB là nút thắt và một user gửi nhiều request. Lưu ý nó nâng **thông lượng** chứ không rút ngắn độ trễ đuôi. |
-| 4 | Query cache | query Mongo −88,2%, RPS +69,6%, p95 −41,9% | Khi có tập truy vấn nóng lặp lại. Hiệu quả nhất trong bốn chủ đề tối ưu hiệu năng — nhưng đổi lại là dữ liệu cũ trong TTL và gánh nặng invalidation. |
-| 5 | Cấp phát atomic | chậm hơn 13%, nhưng **đúng** | **Luôn luôn, khi có hạn mức.** Đây không phải đánh đổi hiệu năng mà là đánh đổi giữa nhanh-và-sai với chậm-và-đúng. Phát thừa 171 voucher giảm 90% tốn kém hơn nhiều so với 15 ms p95. |
+| 4 | Query cache | query Mongo −88,2%, RPS +69,6%, p95 −41,9% | Khi có tập truy vấn nóng lặp lại. Hiệu quả nhất **sau khi đã đánh index đúng** — nhưng đổi lại là dữ liệu cũ trong TTL và gánh nặng invalidation. |
+| 5 | Cấp phát atomic | p95 cao hơn 15,5%, nhưng **đúng** | **Luôn luôn, khi có hạn mức.** Đây không phải đánh đổi hiệu năng mà là đánh đổi giữa nhanh-và-sai với chậm-và-đúng. Phát thừa 171 voucher giảm 90% tốn kém hơn nhiều so với 15 ms p95. |
 
 **Bài học chung rút ra từ năm phép đo:** ba trong số đó (#1, #3, #4) cho thấy nút thắt thật nằm ở **số lượng công việc đẩy xuống database**, không phải ở tầng ứng dụng. Chủ đề #2 cho thấy một tối ưu có thể thắng rõ ràng ở một chiều (băng thông) mà hoàn toàn không đổi ở chiều khác (độ trễ), tuỳ vào chỗ đang nghẽn. Và chủ đề #5 cho thấy chỉ số quan trọng nhất đôi khi không phải hiệu năng.
