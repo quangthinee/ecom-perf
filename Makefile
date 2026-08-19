@@ -1,4 +1,4 @@
-.PHONY: up down infra build test seed logs proto admin bench-smoke bench bench-one
+.PHONY: up down infra build test seed logs proto admin bench-smoke bench bench-one report
 infra:
 	docker compose up -d mongo redis
 up:
@@ -26,3 +26,5 @@ bench:
 	./bench/run-all.sh
 bench-one:
 	./bench/run.sh $(TOPIC) $(MODE) $(RUN)
+report:
+	node bench/summarize.mjs
