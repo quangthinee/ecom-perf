@@ -1,4 +1,4 @@
-.PHONY: up down infra build test seed logs proto admin bench-smoke
+.PHONY: up down infra build test seed logs proto admin bench-smoke bench bench-one
 infra:
 	docker compose up -d mongo redis
 up:
@@ -21,3 +21,7 @@ admin:
 	cd admin-web && npm run dev
 bench-smoke:
 	k6 run bench/k6/00-smoke.js
+bench:
+	./bench/run-all.sh
+bench-one:
+	./bench/run.sh $(TOPIC) $(MODE) 1
