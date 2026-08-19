@@ -1,0 +1,90 @@
+<title>ecom-perf · Kết quả benchmark</title>
+<style>
+:root { --bg:#fff; --fg:#16181d; --muted:#5b6270; --line:#e3e6ec; --a:#3b6ef5; --b:#12a594; --warn:#b5530f; --warnbg:#fef2e2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
+  --bg:#101216; --fg:#e8eaef; --muted:#9aa2b1; --line:#262b34; --a:#7aa2ff; --b:#3ddbc4; --warn:#ffb765; --warnbg:#2b1f10; } }
+:root[data-theme=dark] { --bg:#101216; --fg:#e8eaef; --muted:#9aa2b1; --line:#262b34; --a:#7aa2ff; --b:#3ddbc4; --warn:#ffb765; --warnbg:#2b1f10; }
+body { background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,sans-serif; margin:0; padding:2.5rem 1.25rem; }
+main { max-width:56rem; margin:0 auto; }
+h1 { font-size:1.5rem; margin:0 0 .25rem; }
+p.sub { color:var(--muted); margin:0 0 2.5rem; font-size:.9rem; }
+section { margin-bottom:2.5rem; padding-bottom:2rem; border-bottom:1px solid var(--line); }
+h2 { font-size:1.05rem; margin:0 0 1rem; }
+.row { display:grid; grid-template-columns:11rem 1fr 6rem; gap:.75rem; align-items:center; margin:.5rem 0; }
+.name { color:var(--muted); font-size:.85rem; }
+.track { background:var(--line); border-radius:3px; height:1.4rem; overflow:hidden; }
+.fill { height:100%; border-radius:3px; }
+.val { text-align:right; font-variant-numeric:tabular-nums; font-size:.85rem; }
+.legend { color:var(--muted); font-size:.8rem; margin:.75rem 0 0; }
+.gap { color:var(--muted); font-size:.85rem; font-style:italic; margin:.5rem 0; }
+.badge { display:inline-block; background:var(--warnbg); color:var(--warn); border-radius:3px; padding:.05rem .4rem; font-size:.75rem; margin-left:.5rem; }
+</style>
+<main>
+<h1>ecom-perf · Kết quả benchmark</h1>
+<p class="sub">Median của tối đa 3 lần chạy mỗi cấu hình. Nguồn: <code>/Users/quangthine/work/personal/ecom-perf/bench/results</code>.</p>
+<section><h2>Chủ đề #1 — DB Index</h2>
+<div class="row">
+  <span class="name">Không index</span>
+  <span class="track"><span class="fill" style="width:100.0%;background:var(--a)"></span></span>
+  <span class="val">3514.0 ms</span>
+</div>
+<div class="row">
+  <span class="name">Có index</span>
+  <span class="track"><span class="fill" style="width:5.5%;background:var(--b)"></span></span>
+  <span class="val">191.8 ms</span>
+</div>
+<p class="legend">Thanh biểu diễn p95 — ngắn hơn là tốt hơn. RPS: Không index 355 · Có index 8.640</p>
+</section>
+<section><h2>Chủ đề #2 — Protocol</h2>
+<div class="row">
+  <span class="name">HTTP/JSON</span>
+  <span class="track"><span class="fill" style="width:100.0%;background:var(--a)"></span></span>
+  <span class="val">3202.0 ms</span>
+</div>
+<div class="row">
+  <span class="name">gRPC/protobuf</span>
+  <span class="track"><span class="fill" style="width:99.4%;background:var(--b)"></span></span>
+  <span class="val">3182.1 ms</span>
+</div>
+<p class="legend">Thanh biểu diễn p95 — ngắn hơn là tốt hơn. RPS: HTTP/JSON 386 · gRPC/protobuf 420</p>
+</section>
+<section><h2>Chủ đề #3 — Session cache</h2>
+<div class="row">
+  <span class="name">Auth query Mongo</span>
+  <span class="track"><span class="fill" style="width:100.0%;background:var(--a)"></span></span>
+  <span class="val">213.7 ms</span>
+</div>
+<div class="row">
+  <span class="name">Auth qua Redis</span>
+  <span class="track"><span class="fill" style="width:96.1%;background:var(--b)"></span></span>
+  <span class="val">205.5 ms</span>
+</div>
+<p class="legend">Thanh biểu diễn p95 — ngắn hơn là tốt hơn. RPS: Auth query Mongo 6.188 · Auth qua Redis 8.084</p>
+</section>
+<section><h2>Chủ đề #4 — Query cache</h2>
+<div class="row">
+  <span class="name">Đọc Mongo</span>
+  <span class="track"><span class="fill" style="width:100.0%;background:var(--a)"></span></span>
+  <span class="val">480.4 ms</span>
+</div>
+<div class="row">
+  <span class="name">Cache Redis</span>
+  <span class="track"><span class="fill" style="width:58.1%;background:var(--b)"></span></span>
+  <span class="val">279.2 ms</span>
+</div>
+<p class="legend">Thanh biểu diễn p95 — ngắn hơn là tốt hơn. RPS: Đọc Mongo 3.856 · Cache Redis 6.539</p>
+</section>
+<section><h2>Chủ đề #5 — Deal hot 500 voucher</h2>
+<div class="row">
+  <span class="name">Đọc rồi $inc</span>
+  <span class="track"><span class="fill" style="width:86.6%;background:var(--a)"></span></span>
+  <span class="val">97.4 ms</span>
+</div>
+<div class="row">
+  <span class="name">Slot atomic</span>
+  <span class="track"><span class="fill" style="width:100.0%;background:var(--b)"></span></span>
+  <span class="val">112.5 ms</span>
+</div>
+<p class="legend">Thanh biểu diễn p95 — ngắn hơn là tốt hơn. RPS: Đọc rồi $inc 8.998 · Slot atomic 6.198</p>
+</section>
+</main>
