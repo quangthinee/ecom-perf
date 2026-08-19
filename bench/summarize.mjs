@@ -67,7 +67,8 @@ function listResultFiles(dir) {
   return readdirSync(dir).filter((f) => FILE_RE.test(f))
 }
 
-// runs: Map<"topic|mode", Array<{ run, metrics, metaOk, meta, metaError, checksWarning }>>
+// runs: Map<"topic|mode", Array<entry>> — entry chứa mọi chỉ số của một lần
+// chạy (xem literal `entry = {...}` bên dưới để biết chi tiết từng field).
 const runs = new Map()
 const warnings = [] // ghi chú cấp toàn cục để in ra cuối, không làm hỏng luồng chính
 
