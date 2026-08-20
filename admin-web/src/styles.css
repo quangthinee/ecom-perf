@@ -4,10 +4,11 @@
    dưới ngưỡng tương phản 3:1 — nên mọi biểu đồ dùng chúng đều bắt buộc có nhãn
    nhìn thấy được kèm bảng dữ liệu, không để màu tự mình mang thông tin.
 
-   Chỉ khai báo biến chế độ tối trong @media: ứng dụng này không có nút đổi
-   theme, nên không cần scope [data-theme] thứ hai. */
+   Chốt nền sáng, không theo cài đặt hệ điều hành: đây là lựa chọn của chủ dự
+   án, và giữ hai app của cùng dự án cùng một nền. Các giá trị dưới đây là
+   nhánh sáng đã qua kiểm tra CVD. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   --plane: #f9f9f7;
@@ -29,27 +30,6 @@
   --good: #006300;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --plane: #0d0d0d;
-    --surface-1: #1a1a19;
-    --text-primary: #fff;
-    --text-secondary: #c3c2b7;
-    --muted: #898781;
-    --gridline: #2c2c2a;
-    --axis: #383835;
-    --border: rgba(255, 255, 255, .1);
-
-    --slot-1: #3987e5;
-    --slot-2: #d95926;
-    --slot-3: #199e70;
-    --slot-4: #c98500;
-    --track: #184f95;
-
-    --critical: #d03b3b;
-    --good: #0ca30c;
-  }
-}
 
 body { margin: 0; background: var(--plane); color: var(--text-primary); }
 main { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
