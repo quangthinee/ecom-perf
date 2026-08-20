@@ -1,0 +1,290 @@
+/* Nền, mực và bảng màu lấy cùng bộ token với admin-web: hai app là hai mặt của
+   cùng một hệ, khác nhau ở màu hành động chứ không phải ở cả bảng màu.
+
+   Chốt nền sáng, không theo cài đặt hệ điều hành: đây là lựa chọn của chủ dự
+   án. color-scheme: light để cả các control mặc định của trình duyệt (select,
+   scrollbar, ô nhập) cũng vẽ theo nền sáng thay vì tự đảo màu.
+
+   Màu nhấn là cam #eb6834 (slot 2 của bảng đã kiểm CVD) thay vì xanh của admin:
+   xanh = đọc/quản trị, cam = mua/hành động. Chữ trên nền cam luôn là mực đen
+   chứ không phải trắng — trắng trên cam chỉ đạt 3,2:1, dưới ngưỡng AA cho chữ
+   thường, còn đen đạt 6,5:1 (sáng) và 5,3:1 (tối). */
+:root {
+  color-scheme: light;
+
+  --plane: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --muted: #898781;
+  --border: rgba(11, 11, 11, .12);
+  --accent: #eb6834;
+  --on-accent: #0b0b0b;
+  /* Bậc đậm hơn của màu nhấn, dành riêng cho CHỮ: #eb6834 chỉ đạt ~3,2:1 trên
+     nền sáng, dưới ngưỡng AA cho chữ thường. Bậc này đạt 5,4:1. */
+  --accent-ink: #b4471d;
+  --critical: #d03b3b;
+
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius: 10px;
+}
+
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--text-primary);
+  font-family: var(--sans);
+  line-height: 1.5;
+}
+
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--text-secondary); }
+.small { font-size: .8125rem; }
+.err { color: var(--critical); }
+.empty { color: var(--text-secondary); padding: 2rem 0; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── Khung ───────────────────────────────────────────────────────── */
+
+.shell { max-width: 72rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; padding: .875rem 0; margin-bottom: 1.5rem;
+  background: var(--plane); border-bottom: 1px solid var(--border);
+}
+
+.wordmark {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-family: var(--sans); font-size: 1.0625rem; font-weight: 650;
+  letter-spacing: -.02em; color: var(--text-primary);
+}
+.wordmark span { color: var(--accent); }
+
+.cart-btn {
+  display: inline-flex; align-items: center; gap: .5rem;
+  padding: .4rem .8rem; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-1); color: inherit; font: inherit; cursor: pointer;
+}
+.badge {
+  min-width: 1.25rem; padding: 0 .3rem; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent);
+  font-size: .75rem; font-weight: 650; text-align: center;
+}
+
+/* ── Bộ lọc ──────────────────────────────────────────────────────── */
+
+.filters { display: flex; flex-wrap: wrap; gap: .625rem; }
+.filters > input {
+  flex: 1 1 16rem; min-width: 0;
+  padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: inherit; font: inherit;
+}
+
+/* Dropdown danh mục — xem components/CategoryPicker.jsx. */
+.picker { position: relative; flex: 0 0 14rem; }
+.picker-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  width: 100%; padding: .5rem .75rem;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: inherit; font: inherit; text-align: left;
+  cursor: pointer;
+}
+.picker-btn span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caret { color: var(--muted); }
+
+.picker-pop {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+  overflow: hidden;
+}
+.picker-pop input {
+  width: 100%; padding: .5rem .75rem;
+  border: 0; border-bottom: 1px solid var(--border);
+  background: none; color: inherit; font: inherit;
+}
+.picker-pop input:focus-visible { outline-offset: -2px; }
+
+/* Chiều cao có trần + cuộn bên trong: đây chính là thứ <select> gốc không làm
+   được khi danh sách dài tới 200 dòng. */
+.picker-list { max-height: 16rem; overflow-y: auto; list-style: none; margin: 0; padding: .25rem; }
+.picker-list li {
+  display: flex; justify-content: space-between; gap: .5rem;
+  padding: .375rem .5rem; border-radius: 6px; cursor: pointer; font-size: .875rem;
+}
+.picker-list li.active { background: color-mix(in srgb, var(--accent) 12%, var(--surface-1)); }
+.picker-empty { margin: 0; padding: .75rem; font-size: .875rem; color: var(--text-secondary); }
+
+.result-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .875rem 0 1.25rem; }
+.result-bar p { margin: 0; }
+.chip {
+  display: inline-flex; align-items: center; gap: .375rem;
+  padding: .2rem .6rem; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-1); color: inherit; font: inherit; font-size: .8125rem;
+  cursor: pointer;
+}
+
+/* ── Lưới sản phẩm ───────────────────────────────────────────────── */
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; }
+/* Giữ lưới cũ mờ đi khi đang tải, không thay bằng khung xương — tránh giật layout. */
+.grid.loading { opacity: .45; }
+
+.card {
+  display: flex; flex-direction: column; gap: .25rem;
+  padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-1);
+}
+.card h3 { margin: 0; font-size: .9375rem; font-weight: 550; }
+.card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+
+/* Giá và nút cùng một hàng: mười hai nút viền chiếm trọn chiều ngang biến cả
+   lưới thành một bức tường nút, át mất chính sản phẩm. */
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .625rem; }
+.small-btn { padding: .3125rem .625rem; font-size: .8125rem; }
+
+.card-media {
+  display: flex; align-items: flex-end; justify-content: center;
+  height: 116px; padding: .875rem; margin-bottom: .5rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-1));
+}
+.card-media.large { height: 200px; }
+
+/* Glyph sinh từ chữ số SKU — xem components/Barcode.jsx. */
+.barcode { display: flex; align-items: flex-end; gap: 2px; height: 100%; width: 100%; justify-content: center; }
+.barcode span { display: block; background: var(--accent); border-radius: 1px; }
+
+.eyebrow {
+  margin: 0; font-family: var(--mono); font-size: .6875rem;
+  letter-spacing: .08em; color: var(--muted);
+}
+.price { margin: 0; font-family: var(--mono); font-weight: 650; font-variant-numeric: tabular-nums; }
+.price.large { font-size: 1.375rem; margin: .5rem 0 1rem; }
+
+/* ── Nút ─────────────────────────────────────────────────────────── */
+
+.btn {
+  padding: .5rem .875rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: inherit; font: inherit; font-weight: 550;
+  cursor: pointer;
+}
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.wide { width: 100%; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.link {
+  border: 0; background: none; padding: 0; margin: 0;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.link:hover { color: var(--accent); }
+.back { display: inline-block; margin-bottom: 1.25rem; color: var(--text-secondary); }
+
+.icon {
+  border: 0; background: none; padding: 0 .25rem; cursor: pointer;
+  color: var(--muted); font-size: 1.25rem; line-height: 1;
+}
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 2rem; }
+.pager button {
+  padding: .4rem .8rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: inherit; font: inherit; cursor: pointer;
+}
+.pager button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ── Trang chi tiết ──────────────────────────────────────────────── */
+
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2rem; align-items: start; }
+.detail h1 { margin: .25rem 0 0; font-size: clamp(1.375rem, 3vw, 1.875rem); letter-spacing: -.02em; }
+
+.specs { display: grid; grid-template-columns: auto 1fr; gap: .375rem 1.5rem; margin: 0 0 1.5rem; font-size: .875rem; }
+.specs dt { color: var(--muted); }
+.specs dd { margin: 0; }
+
+/* ── Giỏ hàng ────────────────────────────────────────────────────── */
+
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .4); z-index: 10; }
+.panel {
+  position: fixed; top: 0; right: 0; z-index: 11;
+  display: flex; flex-direction: column;
+  width: min(24rem, 100%); height: 100dvh;
+  background: var(--surface-1); border-left: 1px solid var(--border);
+  animation: slide-in .18s ease-out;
+}
+@keyframes slide-in { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .panel { animation: none; }
+}
+
+.panel-head, .panel-foot { padding: 1rem 1.25rem; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+.panel-head h2 { margin: 0; font-size: 1rem; }
+.panel-foot { border-top: 1px solid var(--border); }
+.panel .empty { padding: 1.25rem; }
+
+.cart-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: .5rem 1.25rem; }
+.cart-list li { display: grid; grid-template-columns: 1fr auto auto; gap: .75rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--border); }
+.cart-list p { margin: 0; }
+.cart-name { font-size: .875rem; }
+
+.qty { display: inline-flex; align-items: center; gap: .5rem; }
+.qty button {
+  width: 1.75rem; height: 1.75rem; border: 1px solid var(--border); border-radius: 6px;
+  background: none; color: inherit; font: inherit; cursor: pointer;
+}
+
+.line { display: flex; justify-content: space-between; gap: 1rem; margin: 0 0 .375rem; font-size: .875rem; color: var(--text-secondary); }
+.line.discount { color: var(--accent-ink); }
+.total { display: flex; justify-content: space-between; gap: 1rem; margin: .625rem 0 .875rem; padding-top: .625rem; border-top: 1px solid var(--border); font-weight: 650; }
+.panel-foot .total { margin-top: 0; padding-top: 0; border-top: 0; }
+
+.voucher { display: grid; gap: .3125rem; }
+.voucher > label { font-size: .875rem; color: var(--text-secondary); }
+.voucher-row { display: flex; gap: .5rem; }
+.voucher-row input {
+  flex: 1; min-width: 0; padding: .5rem .75rem;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: var(--text-primary); font: inherit;
+}
+.voucher.applied {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .5rem .75rem; border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-1));
+  font-size: .875rem;
+}
+.voucher.applied p { margin: 0; }
+
+/* ── Checkout & xác nhận ─────────────────────────────────────────── */
+
+.checkout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.checkout form { display: grid; gap: .875rem; }
+.checkout label { display: grid; gap: .3125rem; font-size: .875rem; color: var(--text-secondary); }
+.checkout input, .checkout textarea {
+  padding: .5rem .75rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface-1); color: var(--text-primary); font: inherit; resize: vertical;
+}
+
+.summary { padding: 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-1); }
+.summary h2 { margin: 0 0 .875rem; font-size: .875rem; }
+.summary ul { list-style: none; margin: 0 0 .875rem; padding: 0; display: grid; gap: .5rem; font-size: .875rem; }
+.summary li { display: flex; justify-content: space-between; gap: 1rem; }
+
+.done { max-width: 34rem; }
+.done h1 { margin: .25rem 0 .5rem; font-size: clamp(1.375rem, 3vw, 1.875rem); letter-spacing: -.02em; }
+.done .specs { margin-top: 1.5rem; }
+
+@media (max-width: 46rem) {
+  .detail, .checkout { grid-template-columns: 1fr; }
+}

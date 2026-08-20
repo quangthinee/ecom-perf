@@ -29,11 +29,11 @@ func NewAdmin(c *repo.Catalog, o *repo.Order, v *repo.Voucher) *Admin {
 
 func (a *Admin) Products(ctx context.Context, q ProductQuery) ([]domain.Product, int64, error) {
 	q.Normalize()
-	items, err := a.catalog.ListProducts(ctx, q.CategoryID, q.Offset, q.Limit)
+	items, err := a.catalog.ListProducts(ctx, q.Filter(), q.Offset, q.Limit)
 	if err != nil {
 		return nil, 0, err
 	}
-	total, err := a.catalog.CountProducts(ctx, q.CategoryID)
+	total, err := a.catalog.CountProducts(ctx, q.Filter())
 	if err != nil {
 		return nil, 0, err
 	}
@@ -86,7 +86,7 @@ type Stats struct {
 }
 
 func (a *Admin) Stats(ctx context.Context) (*Stats, error) {
-	products, err := a.catalog.CountProducts(ctx, nil)
+	products, err := a.catalog.CountProducts(ctx, repo.ProductFilter{})
 	if err != nil {
 		return nil, err
 	}

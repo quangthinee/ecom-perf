@@ -64,7 +64,7 @@ func TestListProductsLocTheoDanhMuc(t *testing.T) {
 	s := testsupport.Store(t)
 	catA, _ := seedCatalog(t, s)
 
-	got, err := repo.NewCatalog(s).ListProducts(ctx, &catA, 0, 100)
+	got, err := repo.NewCatalog(s).ListProducts(ctx, repo.ProductFilter{CategoryID: &catA}, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestListProductsKhongLocThiTraTatCa(t *testing.T) {
 	s := testsupport.Store(t)
 	seedCatalog(t, s)
 
-	got, err := repo.NewCatalog(s).ListProducts(ctx, nil, 0, 100)
+	got, err := repo.NewCatalog(s).ListProducts(ctx, repo.ProductFilter{}, 0, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestListProductsPhanTrang(t *testing.T) {
 	s := testsupport.Store(t)
 	catA, _ := seedCatalog(t, s)
 
-	page, err := repo.NewCatalog(s).ListProducts(ctx, &catA, 2, 2)
+	page, err := repo.NewCatalog(s).ListProducts(ctx, repo.ProductFilter{CategoryID: &catA}, 2, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

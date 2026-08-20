@@ -32,7 +32,7 @@ func orderRouter(t *testing.T) (http.Handler, bson.ObjectID, *repo.Store) {
 
 	r := httptransport.NewRouter(httptransport.Deps{
 		Catalog: service.NewCatalog(repo.NewCatalog(s), nil),
-		Order:   service.NewOrder(repo.NewOrder(s)),
+		Order:   service.NewOrder(repo.NewOrder(s), repo.NewVoucher(s)),
 	})
 	return r, pid, s
 }

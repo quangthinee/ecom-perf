@@ -26,10 +26,14 @@ type Shipping struct {
 }
 
 type Order struct {
-	ID        bson.ObjectID `bson:"_id"       json:"id"`
-	Items     []CartItem    `bson:"items"     json:"items"`
-	Shipping  Shipping      `bson:"shipping"  json:"shipping"`
-	Total     int64         `bson:"total"     json:"total"`
-	Status    string        `bson:"status"    json:"status"`
-	CreatedAt time.Time     `bson:"createdAt" json:"createdAt"`
+	ID       bson.ObjectID `bson:"_id"      json:"id"`
+	Items    []CartItem    `bson:"items"    json:"items"`
+	Shipping Shipping      `bson:"shipping" json:"shipping"`
+	// Total là số tiền CUỐI CÙNG, đã trừ Discount. Trang quản trị và mọi thống
+	// kê doanh thu đọc trường này, nên nó phải là thứ khách thực trả.
+	Total       int64     `bson:"total"                 json:"total"`
+	Discount    int64     `bson:"discount"              json:"discount"`
+	VoucherCode string    `bson:"voucherCode,omitempty" json:"voucherCode,omitempty"`
+	Status      string    `bson:"status"                json:"status"`
+	CreatedAt   time.Time `bson:"createdAt"             json:"createdAt"`
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"net/url"
 
 	"github.com/quangthine/ecom-perf/internal/domain"
 	"github.com/quangthine/ecom-perf/internal/repo"
@@ -16,8 +17,13 @@ const (
 
 type ProductQuery struct {
 	CategoryID *bson.ObjectID
+	Q          string // từ khoá tìm theo tên; rỗng = không lọc
 	Offset     int
 	Limit      int
+}
+
+func (q ProductQuery) Filter() repo.ProductFilter {
+	return repo.ProductFilter{CategoryID: q.CategoryID, Name: q.Q}
 }
 
 func (q *ProductQuery) Normalize() {
@@ -37,12 +43,19 @@ type ProductCache interface {
 	Set(ctx context.Context, key string, ps []domain.Product)
 }
 
+// ProductCacheKey phải chứa MỌI thứ ảnh hưởng tới kết quả — kể cả từ khoá tìm
+// kiếm. Thiếu q, một request tìm kiếm sẽ ghi đè cache của listing thường và
+// người dùng tiếp theo nhận về kết quả của người khác.
+//
+// q được escape vì nó là chuỗi tự do người dùng gõ: để nguyên thì "x:offset=99"
+// dựng ra đúng key của một truy vấn khác và đọc trúng cache của nó.
 func ProductCacheKey(q ProductQuery) string {
 	cat := "all"
 	if q.CategoryID != nil {
 		cat = q.CategoryID.Hex()
 	}
-	return fmt.Sprintf("products:cat=%s:offset=%d:limit=%d", cat, q.Offset, q.Limit)
+	return fmt.Sprintf("products:cat=%s:q=%s:offset=%d:limit=%d",
+		cat, url.QueryEscape(q.Q), q.Offset, q.Limit)
 }
 
 type Catalog struct {
@@ -69,7 +82,7 @@ func (c *Catalog) Products(ctx context.Context, q ProductQuery) ([]domain.Produc
 		}
 	}
 
-	ps, err := c.repo.ListProducts(ctx, q.CategoryID, q.Offset, q.Limit)
+	ps, err := c.repo.ListProducts(ctx, q.Filter(), q.Offset, q.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -77,4 +90,15 @@ func (c *Catalog) Products(ctx context.Context, q ProductQuery) ([]domain.Produc
 		c.cache.Set(ctx, key, ps)
 	}
 	return ps, nil
+}
+
+// CountProducts không đi qua cache: storefront chỉ gọi nó khi đổi bộ lọc, và
+// query cache là biến đo của chủ đề #4 — thêm một loại entry mới vào key space
+// đó sẽ làm nhiễu hit ratio đã công bố.
+func (c *Catalog) CountProducts(ctx context.Context, q ProductQuery) (int64, error) {
+	return c.repo.CountProducts(ctx, q.Filter())
+}
+
+func (c *Catalog) ProductByID(ctx context.Context, id bson.ObjectID) (*domain.Product, error) {
+	return c.repo.ProductByID(ctx, id)
 }

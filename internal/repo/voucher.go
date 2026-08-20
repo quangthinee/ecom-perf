@@ -12,7 +12,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-var ErrDuplicate = errors.New("duplicate")
+var (
+	ErrDuplicate = errors.New("duplicate")
+	// ErrSoldOut tách riêng khỏi ErrNotFound: "mã không tồn tại" và "mã đã hết
+	// suất" cần hai câu thông báo khác nhau cho người mua.
+	ErrSoldOut = errors.New("voucher đã hết suất")
+)
 
 type Voucher struct{ s *Store }
 
@@ -140,4 +145,47 @@ func (v *Voucher) Create(ctx context.Context, code string, percent, quantity int
 		return nil, err
 	}
 	return &vc, nil
+}
+
+// Redeem tiêu một suất của voucher khi khách đặt hàng.
+//
+// Điều kiện availableCount > 0 nằm NGAY TRONG filter của update, nên việc kiểm
+// tra và việc trừ là một thao tác atomic duy nhất ở mức document — không có
+// khe hở nào giữa đọc và ghi để hai request cùng lọt qua. Đây đúng là cách làm
+// của chế độ "Cải tiến" ở chủ đề #5; viết theo kiểu Cơ bản (đọc rồi $inc) thì
+// chỗ này cũng oversell y hệt.
+//
+// Lưu ý: đây là đường ghi THỨ HAI vào availableCount, tách hẳn khỏi luồng nhận
+// mã (Claim) mà chủ đề #5 đo. Script bench không đặt hàng nên không đụng vào
+// đây; xem README mục Voucher.
+func (v *Voucher) Redeem(ctx context.Context, code string) (*domain.Voucher, error) {
+	var out domain.Voucher
+	err := v.s.Vouchers().FindOneAndUpdate(ctx,
+		bson.M{"code": code, "availableCount": bson.M{"$gt": 0}},
+		bson.M{"$inc": bson.M{"availableCount": -1}},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&out)
+
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		// Filter trượt vì một trong hai lý do: không có mã đó, hoặc có nhưng đã
+		// hết suất. Tra lại theo code để trả về đúng lỗi.
+		if _, byCodeErr := v.ByCode(ctx, code); byCodeErr != nil {
+			return nil, byCodeErr
+		}
+		return nil, ErrSoldOut
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ReleaseVoucher trả lại một suất đã tiêu. Dùng khi đã Redeem xong nhưng bước
+// ghi đơn hàng thất bại — nếu không trả lại, hạn mức hụt đi một suất mà không
+// có đơn nào tương ứng. Cùng ý đồ với ReleaseSlot ở luồng nhận mã.
+func (v *Voucher) ReleaseVoucher(ctx context.Context, code string) error {
+	_, err := v.s.Vouchers().UpdateOne(ctx,
+		bson.M{"code": code},
+		bson.M{"$inc": bson.M{"availableCount": 1}})
+	return err
 }

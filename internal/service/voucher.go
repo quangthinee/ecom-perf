@@ -106,3 +106,10 @@ func (v *Voucher) claimSlot(ctx context.Context, voucherID, userID bson.ObjectID
 	}
 	return nil
 }
+
+// ByCode tra cứu CHỈ ĐỌC, không tiêu suất nào. Trang thanh toán dùng nó để hiện
+// mức giảm trước khi khách bấm đặt hàng — nếu phải Redeem mới biết giảm bao
+// nhiêu thì chỉ xem thôi cũng đã đốt mất một suất.
+func (v *Voucher) ByCode(ctx context.Context, code string) (*domain.Voucher, error) {
+	return v.repo.ByCode(ctx, code)
+}

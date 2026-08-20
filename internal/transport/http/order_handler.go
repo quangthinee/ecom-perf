@@ -55,8 +55,9 @@ func (d Deps) handleAddItem(w http.ResponseWriter, r *http.Request) {
 
 func (d Deps) handlePlaceOrder(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		CartID   string          `json:"cartId"`
-		Shipping domain.Shipping `json:"shipping"`
+		CartID      string          `json:"cartId"`
+		Shipping    domain.Shipping `json:"shipping"`
+		VoucherCode string          `json:"voucherCode"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErr(w, http.StatusBadRequest, "body không hợp lệ")
@@ -68,12 +69,19 @@ func (d Deps) handlePlaceOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ord, err := d.Order.Place(r.Context(), cartID, body.Shipping)
+	ord, err := d.Order.Place(r.Context(), service.PlaceRequest{
+		CartID: cartID, Shipping: body.Shipping, VoucherCode: body.VoucherCode,
+	})
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusCreated, ord)
-	case errors.Is(err, service.ErrEmptyCart), errors.Is(err, service.ErrInvalidShipping):
+	case errors.Is(err, service.ErrEmptyCart), errors.Is(err, service.ErrInvalidShipping),
+		errors.Is(err, service.ErrVoucherNotFound):
 		writeErr(w, http.StatusBadRequest, err.Error())
+	// Hết suất là xung đột trạng thái, không phải lỗi nhập liệu: mã khách gõ
+	// đúng, chỉ là người khác vừa lấy mất suất cuối.
+	case errors.Is(err, service.ErrVoucherSoldOut):
+		writeErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, repo.ErrNotFound):
 		writeErr(w, http.StatusNotFound, "không tìm thấy giỏ hàng")
 	default:

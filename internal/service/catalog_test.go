@@ -39,14 +39,38 @@ func TestProductCacheKey(t *testing.T) {
 		want string
 	}{
 		{"có danh mục", service.ProductQuery{CategoryID: &id, Offset: 0, Limit: 100},
-			"products:cat=0123456789abcdef01234567:offset=0:limit=100"},
+			"products:cat=0123456789abcdef01234567:q=:offset=0:limit=100"},
 		{"không danh mục", service.ProductQuery{Offset: 20, Limit: 20},
-			"products:cat=all:offset=20:limit=20"},
+			"products:cat=all:q=:offset=20:limit=20"},
+		{"có từ khoá tìm kiếm", service.ProductQuery{Q: "áo", Offset: 0, Limit: 20},
+			"products:cat=all:q=%C3%A1o:offset=0:limit=20"},
+		// Từ khoá được escape trước khi ghép vào key. Không escape thì một người
+		// gõ "x:offset=99" vào ô tìm kiếm sẽ dựng ra đúng cái key của một truy
+		// vấn khác và đọc trúng cache của nó.
+		{"từ khoá chứa dấu phân cách bị escape", service.ProductQuery{Q: "x:offset=99", Offset: 0, Limit: 20},
+			"products:cat=all:q=x%3Aoffset%3D99:offset=0:limit=20"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := service.ProductCacheKey(tc.q); got != tc.want {
 				t.Fatalf("= %q, muốn %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// Đây là lỗi correctness, không phải chuyện tối ưu: thiếu q trong key, một
+// request tìm kiếm sẽ ghi đè cache của listing thường và người dùng tiếp theo
+// nhận về kết quả tìm kiếm của người khác.
+func TestProductCacheKeyPhanBietTheoTuKhoa(t *testing.T) {
+	base := service.ProductQuery{Offset: 0, Limit: 20}
+	withQ := service.ProductQuery{Q: "áo", Offset: 0, Limit: 20}
+
+	if service.ProductCacheKey(base) == service.ProductCacheKey(withQ) {
+		t.Fatal("key của truy vấn có từ khoá trùng với key của truy vấn không từ khoá")
+	}
+
+	other := service.ProductQuery{Q: "quần", Offset: 0, Limit: 20}
+	if service.ProductCacheKey(withQ) == service.ProductCacheKey(other) {
+		t.Fatal("hai từ khoá khác nhau cho ra cùng một key")
 	}
 }

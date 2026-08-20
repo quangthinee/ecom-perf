@@ -51,6 +51,11 @@ func NewRouter(d Deps) http.Handler {
 		if d.Catalog != nil {
 			api.Get("/categories", d.handleCategories)
 			api.Get("/products", d.handleProducts)
+			// /products/count phải khai báo trước /products/{id}: chi ưu tiên
+			// node tĩnh hơn node tham số, nhưng thứ tự này nói rõ ý đồ cho
+			// người đọc thay vì để họ phải tin vào cơ chế định tuyến.
+			api.Get("/products/count", d.handleProductsCount)
+			api.Get("/products/{id}", d.handleProductByID)
 		}
 		if d.Order != nil {
 			api.Post("/cart", d.handleCreateCart)
@@ -58,6 +63,7 @@ func NewRouter(d Deps) http.Handler {
 			api.Post("/orders", d.handlePlaceOrder)
 		}
 		if d.Voucher != nil {
+			api.Get("/vouchers/{code}", d.handleVoucherByCode)
 			api.Post("/wallet/vouchers", d.handleClaimVoucher)
 		}
 		if d.Admin != nil {

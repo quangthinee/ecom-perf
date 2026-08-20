@@ -78,7 +78,7 @@ func main() {
 	deps := httptransport.Deps{
 		Catalog:       catalogSvc,
 		Auth:          service.NewAuth(repo.NewAuth(store), userCache),
-		Order:         service.NewOrder(repo.NewOrder(store)),
+		Order:         service.NewOrder(repo.NewOrder(store), repo.NewVoucher(store)),
 		Voucher:       service.NewVoucher(repo.NewVoucher(store), cfg.VoucherMode),
 		Admin:         service.NewAdmin(repo.NewCatalog(store), repo.NewOrder(store), repo.NewVoucher(store)),
 		AllowedOrigin: cfg.AdminOrigin,
