@@ -51,6 +51,10 @@ func (a *Admin) Orders(ctx context.Context, limit int) ([]domain.Order, error) {
 	return a.order.ListOrders(ctx, limit)
 }
 
+func (a *Admin) Vouchers(ctx context.Context) ([]repo.VoucherRow, error) {
+	return a.voucher.ListWithClaims(ctx)
+}
+
 func (a *Admin) CreateVoucher(ctx context.Context, code string, percent, quantity int) (*domain.Voucher, error) {
 	if code == "" || percent <= 0 || percent > 100 || quantity <= 0 {
 		return nil, ErrInvalidVoucher

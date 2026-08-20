@@ -47,6 +47,15 @@ func (d Deps) handleAdminOrders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+func (d Deps) handleAdminVouchers(w http.ResponseWriter, r *http.Request) {
+	out, err := d.Admin.Vouchers(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (d Deps) handleAdminCreateVoucher(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Code     string `json:"code"`

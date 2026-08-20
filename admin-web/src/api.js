@@ -10,6 +10,8 @@ export const listCategories = () => get('/api/admin/categories')
 
 export const listOrders = () => get('/api/admin/orders?limit=50')
 
+export const listVouchers = () => get('/api/admin/vouchers')
+
 export const listProducts = ({ categoryId = '', offset = 0, limit = 20 }) => {
   const q = new URLSearchParams({ offset, limit })
   if (categoryId) q.set('categoryId', categoryId)

@@ -175,3 +175,51 @@ func (v *Voucher) TopClaimed(ctx context.Context, limit int) ([]VoucherClaims, e
 		}}},
 	})
 }
+
+// VoucherRow là một dòng trong bảng quản trị mã giảm giá.
+type VoucherRow struct {
+	ID              bson.ObjectID `bson:"_id"             json:"id"`
+	Code            string        `bson:"code"            json:"code"`
+	DiscountPercent int           `bson:"discountPercent" json:"discountPercent"`
+	Claimed         int64         `bson:"claimed"         json:"claimed"`
+	Quantity        int64         `bson:"quantity"        json:"quantity"`
+	Available       int64         `bson:"available"       json:"available"`
+}
+
+// ListWithClaims liệt kê MỌI voucher kèm số lượt đã nhận và hạn mức gốc.
+//
+// Gom từ phía `vouchers` chứ không phải từ `user_vouchers` như TopClaimed:
+// bảng quản trị phải hiện cả mã vừa tạo xong chưa ai đụng tới, nếu không admin
+// tạo mã rồi nhìn vào bảng thấy trống và tưởng tạo hỏng.
+//
+// Quantity đếm slot (hạn mức gốc, không đổi) còn Available đọc thẳng
+// availableCount (số thô). Để hai cột cạnh nhau là cố ý: ở chế độ Cơ bản của
+// chủ đề #5, chúng lệch nhau, và đó chính là race condition hiện ra thành số.
+func (v *Voucher) ListWithClaims(ctx context.Context) ([]VoucherRow, error) {
+	countBy := func(from string) bson.M {
+		return bson.M{
+			"from": from,
+			"let":  bson.M{"vid": "$_id"},
+			"pipeline": bson.A{
+				bson.M{"$match": bson.M{"$expr": bson.M{"$eq": bson.A{"$voucherId", "$$vid"}}}},
+				bson.M{"$count": "n"},
+			},
+		}
+	}
+	slots := countBy("voucher_slots")
+	slots["as"] = "slots"
+	claims := countBy("user_vouchers")
+	claims["as"] = "claims"
+
+	return aggregate[VoucherRow](ctx, v.s.Vouchers(), mongo.Pipeline{
+		{{Key: "$lookup", Value: slots}},
+		{{Key: "$lookup", Value: claims}},
+		{{Key: "$project", Value: bson.M{
+			"code": 1, "discountPercent": 1,
+			"available": "$availableCount",
+			"quantity":  bson.M{"$ifNull": bson.A{bson.M{"$first": "$slots.n"}, 0}},
+			"claimed":   bson.M{"$ifNull": bson.A{bson.M{"$first": "$claims.n"}, 0}},
+		}}},
+		{{Key: "$sort", Value: bson.D{{Key: "code", Value: 1}}}},
+	})
+}

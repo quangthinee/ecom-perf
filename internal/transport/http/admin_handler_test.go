@@ -133,6 +133,47 @@ func TestAdminTaoVoucherTaoDuSlot(t *testing.T) {
 	}
 }
 
+func TestAdminDanhSachVoucher(t *testing.T) {
+	r, _ := adminRouter(t)
+
+	if rec := do(t, r, http.MethodPost, "/api/admin/vouchers",
+		`{"code":"SALE50","percent":50,"quantity":25}`); rec.Code != http.StatusCreated {
+		t.Fatalf("tạo mã fail: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := do(t, r, http.MethodGet, "/api/admin/vouchers", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	var out []repo.VoucherRow
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 {
+		t.Fatalf("len = %d, muốn 1", len(out))
+	}
+	got := out[0]
+	if got.Code != "SALE50" || got.DiscountPercent != 50 {
+		t.Fatalf("got = %+v", got)
+	}
+	// Mã vừa tạo, chưa ai nhận: hạn mức 25, còn nguyên 25, đã nhận 0.
+	if got.Quantity != 25 || got.Available != 25 || got.Claimed != 0 {
+		t.Fatalf("got = %+v, muốn quantity=25 available=25 claimed=0", got)
+	}
+}
+
+func TestAdminDanhSachVoucherRongLaMangJSON(t *testing.T) {
+	r, _ := adminRouter(t)
+	rec := do(t, r, http.MethodGet, "/api/admin/vouchers", "")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	if body := strings.TrimSpace(rec.Body.String()); body != "[]" {
+		t.Fatalf("body = %s, muốn [] khi chưa có mã nào", body)
+	}
+}
+
 func TestAdminTaoVoucherTrungCodeTra409(t *testing.T) {
 	r, _ := adminRouter(t)
 	body := `{"code":"SALE50","percent":50,"quantity":5}`
