@@ -85,3 +85,12 @@ func (d Deps) handleAdminCreateVoucher(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 	}
 }
+
+func (d Deps) handleAdminStats(w http.ResponseWriter, r *http.Request) {
+	out, err := d.Admin.Stats(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}

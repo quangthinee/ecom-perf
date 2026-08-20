@@ -65,6 +65,7 @@ func NewRouter(d Deps) http.Handler {
 				ad.Get("/products", d.handleAdminProducts)
 				ad.Get("/categories", d.handleAdminCategories)
 				ad.Get("/orders", d.handleAdminOrders)
+				ad.Get("/stats", d.handleAdminStats)
 				ad.Post("/vouchers", d.handleAdminCreateVoucher)
 			})
 		}

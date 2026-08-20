@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -155,6 +156,49 @@ func TestAdminTaoVoucherSoLuongKhongHopLeTra400(t *testing.T) {
 		if rec := do(t, r, http.MethodPost, "/api/admin/vouchers", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("body %s → status %d, muốn 400", body, rec.Code)
 		}
+	}
+}
+
+func TestAdminStats(t *testing.T) {
+	r, _ := adminRouter(t)
+	rec := do(t, r, http.MethodGet, "/api/admin/stats", "")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	var out service.Stats
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	// adminRouter seed 7 sản phẩm / 1 danh mục / 1 đơn 999đ trạng thái pending.
+	if out.Totals.Products != 7 || out.Totals.Categories != 1 {
+		t.Errorf("Totals = %+v, muốn 7 sản phẩm / 1 danh mục", out.Totals)
+	}
+	if out.Totals.Orders != 1 || out.Totals.Revenue != 999 {
+		t.Errorf("Totals = %+v, muốn 1 đơn / 999", out.Totals)
+	}
+	if len(out.OrdersDaily) != 14 {
+		t.Errorf("OrdersDaily = %d ngày, muốn 14", len(out.OrdersDaily))
+	}
+	if len(out.OrdersByStatus) != 1 || out.OrdersByStatus[0].Status != "pending" {
+		t.Errorf("OrdersByStatus = %+v", out.OrdersByStatus)
+	}
+	if len(out.TopCategories) != 1 || out.TopCategories[0].Products != 7 {
+		t.Errorf("TopCategories = %+v", out.TopCategories)
+	}
+}
+
+// Mảng rỗng phải xuống dây là `[]`. Nếu là `null`, mọi .map() ở phía React nổ
+// ngay lần render đầu trên một DB chưa chạy bench.
+func TestAdminStatsMangRongSerializeThanhMangJSON(t *testing.T) {
+	r, _ := adminRouter(t)
+	rec := do(t, r, http.MethodGet, "/api/admin/stats", "")
+
+	if body := rec.Body.String(); strings.Contains(body, "null") {
+		t.Fatalf("response còn null: %s", body)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, `"topVouchers":[]`) {
+		t.Fatalf("topVouchers phải là [] khi chưa ai nhận voucher: %s", body)
 	}
 }
 

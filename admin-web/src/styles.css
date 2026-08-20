@@ -1,16 +1,156 @@
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+/* Bảng màu lấy từ một palette đã chạy qua trình kiểm tra CVD: bốn slot phân
+   loại được xác nhận đạt mọi ngưỡng ở CẢ hai chế độ sáng/tối (khoảng cách CVD
+   giữa hai slot kề nhau ΔE 9.1 sáng / 8.4 tối). Ở nền sáng, slot 3 và 4 nằm
+   dưới ngưỡng tương phản 3:1 — nên mọi biểu đồ dùng chúng đều bắt buộc có nhãn
+   nhìn thấy được kèm bảng dữ liệu, không để màu tự mình mang thông tin.
+
+   Chỉ khai báo biến chế độ tối trong @media: ứng dụng này không có nút đổi
+   theme, nên không cần scope [data-theme] thứ hai. */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --plane: #f9f9f7;
+  --surface-1: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --muted: #898781;
+  --gridline: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, .1);
+
+  --slot-1: #2a78d6;
+  --slot-2: #eb6834;
+  --slot-3: #1baf7a;
+  --slot-4: #eda100;
+  --track: #cde2fb;
+
+  --critical: #d03b3b;
+  --good: #006300;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --plane: #0d0d0d;
+    --surface-1: #1a1a19;
+    --text-primary: #fff;
+    --text-secondary: #c3c2b7;
+    --muted: #898781;
+    --gridline: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, .1);
+
+    --slot-1: #3987e5;
+    --slot-2: #d95926;
+    --slot-3: #199e70;
+    --slot-4: #c98500;
+    --track: #184f95;
+
+    --critical: #d03b3b;
+    --good: #0ca30c;
+  }
+}
+
+body { margin: 0; background: var(--plane); color: var(--text-primary); }
 main { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; }
 h1 { font-size: 1.25rem; }
-nav { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
-nav button { padding: .4rem .8rem; border: 1px solid currentColor; background: none; cursor: pointer; }
-nav button.active { font-weight: 600; }
+nav { display: flex; gap: .5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+nav button {
+  padding: .4rem .8rem; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface-1); color: inherit; cursor: pointer;
+}
+nav button.active { font-weight: 600; border-color: currentColor; }
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #8884; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--border); }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mono { font-family: ui-monospace, monospace; }
 .toolbar { display: flex; gap: 1rem; align-items: center; margin: 1rem 0; }
 .card { display: grid; gap: .75rem; max-width: 24rem; }
 .card label { display: grid; gap: .25rem; }
-.err { color: #c00; }
+.err { color: var(--critical); }
 .err .retry { margin-left: .5rem; padding: .15rem .6rem; border: 1px solid currentColor; background: none; color: inherit; cursor: pointer; }
-.ok { color: #070; }
+.ok { color: var(--good); }
+.empty { color: var(--muted); font-size: .875rem; margin: .5rem 0; }
+
+/* ── Trang Tổng quan ─────────────────────────────────────────────── */
+
+.dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+.dash > .tiles, .dash > .wide { grid-column: 1 / -1; }
+
+/* gap 1px trên nền --border tạo đường kẻ tóc giữa các ô mà không cần vẽ viền
+   riêng cho từng ô (viền chồng nhau sẽ dày gấp đôi ở chỗ tiếp giáp). */
+.tiles {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1px; background: var(--border);
+  border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+}
+.tile { background: var(--surface-1); padding: .875rem 1rem; }
+.tile-label { margin: 0; font-size: .75rem; color: var(--text-secondary); }
+/* Không dùng tabular-nums cho số lớn: mọi chữ số rộng bằng nhau khiến con số
+   nhìn rời rạc ở cỡ chữ này. */
+.tile-value { margin: .25rem 0 0; font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; }
+.tile-hint { margin: .125rem 0 0; font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.card-chart {
+  background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 1rem; min-width: 0;
+}
+.card-chart h2 { margin: 0 0 .75rem; font-size: .875rem; font-weight: 600; }
+.chart-box { position: relative; min-width: 0; }
+.chart-caption { margin: 0 0 .5rem; font-size: .75rem; color: var(--text-secondary); }
+.wide .chart-box + .chart-box { margin-top: 1.25rem; }
+
+/* Lưới và trục là nét tóc liền, lùi hẳn về sau: nét đứt đọc thành "ngưỡng"
+   trong khi nó chỉ là lưới. */
+.gridline { stroke: var(--gridline); stroke-width: 1; }
+.axis-rule { stroke: var(--axis); stroke-width: 1; }
+.tick { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mark-1 { fill: var(--slot-1); }
+
+.bars, .meters, .legend { list-style: none; margin: 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: 7rem 1fr auto; gap: .5rem; align-items: center; padding: .1875rem 0; }
+.bar-name {
+  font-size: .8125rem; color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bar-track { display: block; min-width: 0; }
+/* Bo 4px ở đầu dữ liệu, vuông ở chân trục. */
+.bar-fill { display: block; height: 14px; background: var(--slot-1); border-radius: 0 4px 4px 0; }
+.bar-value { font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+
+/* gap 2px màu nền là thứ tách các đoạn — không vẽ viền quanh mark. */
+.stack { display: flex; gap: 2px; height: 18px; }
+.seg { display: block; min-width: 2px; }
+.seg:first-child { border-radius: 4px 0 0 4px; }
+.seg:last-child { border-radius: 0 4px 4px 0; }
+.slot-1 { background: var(--slot-1); }
+.slot-2 { background: var(--slot-2); }
+.slot-3 { background: var(--slot-3); }
+.slot-4 { background: var(--slot-4); }
+
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .75rem; font-size: .8125rem; color: var(--text-secondary); }
+.legend li { display: flex; align-items: center; gap: .375rem; }
+.swatch { width: 10px; height: 10px; border-radius: 2px; }
+.legend-value { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.meters { display: grid; gap: .625rem; }
+.meter-head { display: flex; justify-content: space-between; gap: .5rem; font-size: .8125rem; color: var(--text-secondary); }
+.meter-value { font-variant-numeric: tabular-nums; }
+/* Rãnh là bậc nhạt hơn của chính dải màu đang tô, không phải xám trung tính. */
+.meter-track { display: block; height: 10px; border-radius: 5px; background: var(--track); }
+.meter-fill { display: block; height: 10px; border-radius: 5px; background: var(--slot-1); }
+/* Màu trạng thái không bao giờ tự mình mang nghĩa — luôn đi kèm chữ. */
+.meter-fill.over { background: var(--critical); }
+.badge-over { color: var(--critical); }
+
+.tip {
+  position: absolute; transform: translate(-50%, -150%);
+  background: var(--text-primary); color: var(--surface-1);
+  padding: .25rem .5rem; border-radius: 4px;
+  font-size: .75rem; white-space: nowrap; pointer-events: none;
+}
+
+.table-view { margin-top: .875rem; font-size: .8125rem; }
+.table-view summary { cursor: pointer; color: var(--text-secondary); }
+.table-view table { margin-top: .5rem; }
+.table-view th, .table-view td { padding: .3125rem .5rem; }

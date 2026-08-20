@@ -4,6 +4,8 @@ async function get(path) {
   return res.json()
 }
 
+export const getStats = () => get('/api/admin/stats')
+
 export const listCategories = () => get('/api/admin/categories')
 
 export const listOrders = () => get('/api/admin/orders?limit=50')
