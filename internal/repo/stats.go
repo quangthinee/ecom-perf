@@ -78,8 +78,10 @@ func (o *Order) Totals(ctx context.Context) (OrderTotals, error) {
 	if err != nil {
 		return OrderTotals{}, err
 	}
-	// $group với _id: nil không sinh document nào khi collection rỗng — đó là
-	// trạng thái bình thường của repo này trước khi chạy bench, không phải lỗi.
+	// $group với _id: nil không sinh document nào khi collection rỗng. Với repo
+	// này đó là trạng thái MẶC ĐỊNH chứ không phải ngoại lệ: seed không tạo đơn
+	// và không script bench nào đặt hàng, nên orders rỗng cho tới khi có người
+	// tự gọi API đặt hàng. Không phải lỗi.
 	if len(rows) == 0 {
 		return OrderTotals{}, nil
 	}

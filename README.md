@@ -78,7 +78,7 @@ Biểu đồ vẽ bằng SVG/CSS viết tay trong `admin-web/src/charts/`, khôn
 
 Hai điều đáng lưu ý khi đọc dashboard trên dữ liệu thật:
 
-- **Đơn hàng chỉ sinh ra từ các lần chạy bench**, nên biểu đồ 14 ngày phẳng lì và nhô lên đúng những ngày có chạy đo — không phải đường doanh thu của một shop thật.
+- **Không có thứ gì trong repo tạo đơn hàng.** `make seed` không seed đơn, và không script k6 nào gọi `/api/cart` hay `/api/orders` — bench chỉ đọc sản phẩm và nhận voucher. Đơn chỉ xuất hiện khi có người tự gọi API đặt hàng, nên trên một máy vừa dựng lên, các ô liên quan tới đơn hàng đều rỗng và đó là đúng.
 - **Ứng dụng hiện chỉ ghi trạng thái `pending`**, nên biểu đồ tỉ lệ trạng thái gần như luôn là một khối duy nhất.
 - Tiến độ voucher lấy **hạn mức từ số slot đã pre-allocate**, không phải `đã nhận + còn lại`. Ở chế độ Cơ bản của chủ đề #5, `availableCount` không giảm kịp khi race xảy ra, nên tổng đó là một con số không có thật — dashboard hiển thị số thô để chính hiện tượng đó nhìn thấy được.
 
