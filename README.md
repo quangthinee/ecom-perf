@@ -55,6 +55,7 @@ Cần: Docker, Go 1.24+, Node 20+, và [k6](https://k6.io) nếu muốn chạy b
 make up      # dựng mongo + redis + api (docker compose, có giới hạn CPU/RAM)
 make seed    # 200 danh mục · 15.000 sản phẩm · 20.000 user+session · voucher DEALHOT90 500 suất
 make admin   # admin SPA ở http://localhost:5173 (proxy /api sang localhost:18080)
+make web     # storefront cho khách ở http://localhost:5174
 ```
 
 API nghe ở `localhost:18080` (HTTP) và `localhost:19090` (gRPC); Mongo `37017`, Redis `16379` — cổng lệch chuẩn để không đụng các stack khác trên cùng máy.
@@ -78,9 +79,28 @@ Biểu đồ vẽ bằng SVG/CSS viết tay trong `admin-web/src/charts/`, khôn
 
 Hai điều đáng lưu ý khi đọc dashboard trên dữ liệu thật:
 
-- **Không có thứ gì trong repo tạo đơn hàng.** `make seed` không seed đơn, và không script k6 nào gọi `/api/cart` hay `/api/orders` — bench chỉ đọc sản phẩm và nhận voucher. Đơn chỉ xuất hiện khi có người tự gọi API đặt hàng, nên trên một máy vừa dựng lên, các ô liên quan tới đơn hàng đều rỗng và đó là đúng.
+- **Đơn hàng chỉ đến từ storefront.** `make seed` không seed đơn, và không script k6 nào gọi `/api/cart` hay `/api/orders` — bench chỉ đọc sản phẩm và nhận voucher. Trên một máy vừa dựng lên, các ô liên quan tới đơn hàng đều rỗng cho tới khi có người đặt hàng thật qua `make web`.
 - **Ứng dụng hiện chỉ ghi trạng thái `pending`**, nên biểu đồ tỉ lệ trạng thái gần như luôn là một khối duy nhất.
 - Tiến độ voucher lấy **hạn mức từ số slot đã pre-allocate**, không phải `đã nhận + còn lại`. Ở chế độ Cơ bản của chủ đề #5, `availableCount` không giảm kịp khi race xảy ra, nên tổng đó là một con số không có thật — dashboard hiển thị số thô để chính hiện tượng đó nhìn thấy được.
+
+## Website cho khách
+
+SPA ở `web/`, khách vào mua không cần tài khoản:
+
+- **Danh sách** — lưới sản phẩm, tìm theo tên, lọc theo danh mục (dropdown có ô lọc riêng vì có tới 200 danh mục), phân trang.
+- **Chi tiết** — mở bằng URL riêng `#/p/{id}`, nên nút Back của trình duyệt hoạt động đúng.
+- **Giỏ hàng** — panel trượt, giữ ở `localStorage`. API không có `GET /api/cart/{id}`, nên giữ giỏ ở server sẽ mất sạch sau khi khách F5.
+- **Đặt hàng** — điền tên / điện thoại / địa chỉ, nhập mã giảm giá nếu có, xác nhận đơn kèm mã đơn.
+
+Sản phẩm seed không có ảnh, nên mỗi card hiện một glyph mã vạch sinh từ chính chữ số trong SKU — bịa ảnh giả thì vừa không thật vừa nặng. Giá tiền **luôn do server tính lại** từ `productId`; client không gửi giá lên.
+
+### Mã giảm giá ở khâu đặt hàng
+
+`POST /api/orders` nhận thêm `voucherCode`. Server trừ một suất bằng một update có điều kiện `{code, availableCount > 0}` — atomic ở mức document, nên không bao giờ phát vượt hạn mức (có test 50 request đồng thời trên hạn mức 5 để chứng minh).
+
+> Đây là **đường ghi thứ hai** vào `availableCount`, tách hẳn khỏi luồng *nhận mã* (`POST /api/wallet/vouchers`) mà chủ đề #5 đo. Script bench không đặt hàng nên không đụng vào đường này và các số đã công bố vẫn giữ nguyên giá trị — nhưng nếu bạn vừa chạy bench vừa đặt hàng bằng tay thì `availableCount` sẽ phản ánh cả hai nguồn.
+
+Ô nhập mã chỉ **tra cứu** (`GET /api/vouchers/{code}`) khi bấm "Áp dụng"; suất chỉ bị tiêu ở bước đặt hàng. Nếu tiêu ngay lúc áp dụng, một người mở trang thanh toán rồi bỏ đi sẽ giữ mất một suất.
 
 ## Benchmark
 
