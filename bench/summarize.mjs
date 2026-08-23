@@ -29,6 +29,9 @@ const LABELS = {
   '05-voucher': ['Chủ đề #5 — Deal hot 500 voucher', { basic: 'Đọc rồi $inc', slot: 'Slot atomic' }],
 }
 const EXPECTED_RUNS = 3
+// Ba container mà bench/lib/resources.sh lấy số liệu cgroup. Thứ tự ở đây là
+// thứ tự cột trong bảng tài nguyên.
+const RES_SERVICES = ['api', 'mongo', 'redis']
 
 // ── tiện ích số học / định dạng ─────────────────────────────────────────────
 function median(xs) {
@@ -146,6 +149,10 @@ for (const f of listResultFiles(RESULTS_DIR)) {
     cacheHitRatioPct,
     checksWarning: metaOk ? meta.checksWarning === true : false,
     checksPassRate: metaOk ? meta.checksPassRate ?? null : null,
+    // resources chỉ có ở các lần chạy từ khi bench/lib/resources.sh ra đời.
+    // Kết quả cũ hơn thiếu khoá này — để null và báo rõ trong report, KHÔNG
+    // được lấp bằng 0 (0 giây CPU là một khẳng định sai, không phải 'thiếu').
+    resources: metaOk ? meta.resources ?? null : null,
   }
 
   if (!runs.has(key)) runs.set(key, [])
@@ -157,6 +164,24 @@ function summarizeConfig(topic, mode) {
   const list = (runs.get(`${topic}|${mode}`) ?? []).sort((a, b) => a.run - b.run)
   const n = list.length
   const pick = (field) => median(list.map((r) => r[field]))
+  // Median từng (service, chỉ số) độc lập — cùng cách xử lý như p95/RPS.
+  const resPick = (svc, field) => median(list.map((r) => r.resources?.[svc]?.[field] ?? null))
+  const resources = Object.fromEntries(
+    RES_SERVICES.map((svc) => [svc, {
+      cpuSeconds: resPick(svc, 'cpuSeconds'),
+      memPeakMib: resPick(svc, 'memPeakMib'),
+      memPeakAnonMib: resPick(svc, 'memPeakAnonMib'),
+      memSamples: resPick(svc, 'memSamples'),
+      // Chu kỳ lấy mẫu đọc TỪ DỮ LIỆU chứ không hằng số hoá lại ở đây — nếu
+      // bench/lib/resources.sh đổi chu kỳ, ghi chú trong report phải đổi theo,
+      // và kết quả cũ vẫn được mô tả bằng đúng chu kỳ lúc chúng được đo.
+      memSampleIntervalSeconds: resPick(svc, 'memSampleIntervalSeconds'),
+    }]),
+  )
+  const hasResources = RES_SERVICES.some(
+    (svc) => resources[svc].cpuSeconds != null || resources[svc].memPeakAnonMib != null,
+  )
+
   const warnedRuns = list.filter((r) => r.checksWarning).map((r) => r.run)
   const metaMissingRuns = list.filter((r) => !r.metaOk).map((r) => r.run)
   return {
@@ -166,6 +191,7 @@ function summarizeConfig(topic, mode) {
     rps: pick('rps'), errorRatePct: pick('errorRatePct'), bytesMiB: pick('bytesMiB'),
     mongoQueryDelta: pick('mongoQueryDelta'), voucherClaims: pick('voucherClaims'),
     cacheHitRatioPct: pick('cacheHitRatioPct'),
+    resources, hasResources,
     warnedRuns, metaMissingRuns,
     incomplete: n < EXPECTED_RUNS,
   }
@@ -247,6 +273,29 @@ for (const [topic, [title, modeLabels]] of Object.entries(LABELS)) {
     md += `| ${label} | ${fmtMs(r.p50)} | ${fmtMs(r.p95)} | ${fmtMs(r.p99)} | ${fmtInt(r.rps)} | ${fmtPct(r.errorRatePct)} |${warnBadge(r)} |\n`
   }
   md += `\n`
+
+  // ── Tài nguyên: CPU/RAM thật của từng nhánh ────────────────────────────────
+  // Đặt ngay dưới bảng latency vì nó trả lời đúng câu hỏi kế tiếp: nhanh hơn
+  // thì ĐỔI BẰNG gì. So sánh CPU giữa hai nhánh chỉ hợp lệ vì cả hai chạy đúng
+  // 20.000 iteration (xem sharedIterations trong bench/k6/lib/options.js) —
+  // cùng khối lượng công việc. Chuyển sang fixed-duration là cột này mất nghĩa.
+  const resHeader = `| Chế độ | ${RES_SERVICES.map((svc) => `\`${svc}\``).join(' | ')} |\n|---|${RES_SERVICES.map(() => '---:').join('|')}|\n`
+  const resRows = (field, decimals) =>
+    rs.map((r) => `| ${modeLabels[r.mode] ?? r.mode} | ${RES_SERVICES.map((svc) => (r.n && r.hasResources ? fmt(r.resources[svc][field], decimals) : '—')).join(' | ')} |\n`).join('')
+
+  if (rs.some((r) => r.hasResources)) {
+    md += `**CPU tiêu tốn trong lần chạy (giây)** — delta \`cpu.stat/usage_usec\` của cgroup. Hai nhánh chạy cùng 20.000 iteration nên so sánh trực tiếp được:\n\n`
+    md += resHeader + resRows('cpuSeconds', 2) + `\n`
+
+    md += `**RAM đỉnh quan sát được (MiB)** — \`anon\` trong \`memory.stat\`, tức bộ nhớ của tiến trình, KHÔNG tính page cache:\n\n`
+    md += resHeader + resRows('memPeakAnonMib', 1) + `\n`
+
+    const interval = median(rs.flatMap((r) => RES_SERVICES.map((svc) => r.resources[svc].memSampleIntervalSeconds)))
+    const samples = median(rs.flatMap((r) => RES_SERVICES.map((svc) => r.resources[svc].memSamples)))
+    md += `> **Đọc cột RAM như một cận dưới.** \`memory.peak\` là read-only trong Docker Desktop nên không reset được giữa các lần chạy, và \`mongo\`/\`redis\` cố ý không bao giờ được restart — nên đỉnh ở đây lấy từ việc lấy mẫu \`memory.current\` ${interval != null ? `mỗi ${fmt(interval, 1)} s` : `theo chu kỳ không được ghi lại trong dữ liệu này`} (median ${fmtInt(samples)} mẫu mỗi lần chạy), tức là đỉnh **quan sát được**, không phải đỉnh thật. Con số tổng gồm cả page cache nằm ở khoá \`memPeakMib\` trong \`-meta.json\`; với \`mongo\` nó bị page cache chi phối và gần như đứng yên giữa các cấu hình, nên không dùng để so sánh.\n\n`
+  } else {
+    md += `_Chưa có số liệu CPU/RAM cho chủ đề này — các lần chạy hiện có được đo trước khi \`bench/lib/resources.sh\` tồn tại. Chạy lại \`bench/run.sh\` để bổ sung._\n\n`
+  }
 
   // Chỉ số phụ đặc thù từng chủ đề (spec mục 6).
   if (topic === '02-protocol') {

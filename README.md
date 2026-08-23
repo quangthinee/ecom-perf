@@ -115,6 +115,15 @@ make report                   # tổng hợp bench/results/*.json → bench/repo
 
 > `make report` **ghi đè toàn bộ** `bench/report.md`, kể cả mục "Phân tích thủ công" ở cuối. Sao lưu trước khi sinh lại.
 
+### CPU/RAM của từng cấu hình
+
+Mỗi lần chạy còn ghi lại tài nguyên thật mà `api`/`mongo`/`redis` tiêu tốn, đọc thẳng từ cgroup v2 của container (`bench/lib/resources.sh`) và lưu vào khoá `resources` trong `-meta.json`:
+
+- **CPU** — hiệu số `cpu.stat/usage_usec` quanh đúng lần đo. Chính xác tuyệt đối, và so sánh được giữa hai nhánh vì cả hai chạy cùng 20.000 iteration; nếu đổi sang đo theo thời gian cố định thì cột này mất ý nghĩa.
+- **RAM** — lấy mẫu `memory.current` mỗi 0,2 s trong lúc đo. Phải lấy mẫu chứ không đọc `memory.peak`, vì `memory.peak` là read-only trong Docker Desktop nên không reset được giữa các lần chạy, mà `mongo`/`redis` thì cố ý không bao giờ được restart. Vì vậy đây là đỉnh **quan sát được** — một cận dưới, không phải đỉnh thật.
+
+Báo cáo hiển thị `memPeakAnonMib` (bộ nhớ tiến trình) chứ không phải tổng, vì tổng của `mongo` bị page cache chi phối và gần như đứng yên giữa các cấu hình.
+
 ## Test
 
 ```bash
