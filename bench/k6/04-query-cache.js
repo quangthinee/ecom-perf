@@ -1,6 +1,6 @@
 import http from 'k6/http'
 import { check } from 'k6'
-import { sharedIterations } from './lib/options.js'
+import { topicOptions } from './lib/options.js'
 import { pickCategory, perVuToken } from './lib/data.js'
 
 // Chủ đề #4: offset/limit CỐ ĐỊNH (0/100) đúng như ví dụ trong đề
@@ -10,7 +10,7 @@ import { pickCategory, perVuToken } from './lib/data.js'
 // cache), nên dùng perVuToken() như #3: uniqueToken() sẽ làm đường xác
 // thực miss 100% ở cả hai nhánh, thêm nhiễu không cần thiết vào phép so
 // sánh mà không đổi biến đang đo.
-export const options = sharedIterations(1000, 20000)
+export const options = topicOptions({ vus: 1000, iterations: 20000, openRate: 5000 })
 
 const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 

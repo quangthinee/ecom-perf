@@ -1,6 +1,6 @@
 import http from 'k6/http'
 import { check } from 'k6'
-import { sharedIterations } from './lib/options.js'
+import { topicOptions } from './lib/options.js'
 import { pickCategory, perVuToken } from './lib/data.js'
 
 // Chủ đề #3: cùng endpoint với chủ đề #1 nhưng CÓ gửi Authorization.
@@ -10,7 +10,7 @@ import { pickCategory, perVuToken } from './lib/data.js'
 // 1000 VU x 20 iteration, một VU gửi lại request nhiều lần dưới cùng một
 // user — đúng điều kiện session cache mới có cơ hội hit. uniqueToken() sẽ
 // khiến mọi request là cache-miss và đo ngược tác dụng của cache.
-export const options = sharedIterations(1000, 20000)
+export const options = topicOptions({ vus: 1000, iterations: 20000, openRate: 7000 })
 
 const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 

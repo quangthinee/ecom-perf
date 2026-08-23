@@ -29,11 +29,39 @@ redis_keyspace_stat() {
 RESULTS="bench/results"
 mkdir -p "$RESULTS"
 
+# ── Hồ sơ đo (A1/A2/A3) ─────────────────────────────────────────────────────
+# 'spec' là bộ 20.000-iteration theo đúng đề bài và là MẶC ĐỊNH — không đặt
+# BENCH_PROFILE thì script chạy y hệt như trước, cùng tên file, cùng kết quả.
+# Ba hồ sơ còn lại ghi ra bộ tên file RIÊNG (có hậu tố hồ sơ) để không bao giờ
+# bị gom median chung với bộ 'spec': chúng đo những thứ khác nhau.
+#   long  — cùng tải, đo trong 60s thay vì 2–5s
+#   open  — nhịp request đến cố định (constant-arrival-rate)
+#   sweep — một điểm trên đường cong bão hoà, xem bench/sweep.sh
+BENCH_PROFILE="${BENCH_PROFILE:-spec}"
+case "$BENCH_PROFILE" in
+  spec|long|open|sweep) ;;
+  *) echo "LỖI: BENCH_PROFILE='$BENCH_PROFILE' không hợp lệ (spec|long|open|sweep)." >&2; exit 1 ;;
+esac
+[ "$BENCH_PROFILE" = sweep ] && [ -z "${SWEEP_VUS:-}" ] && {
+  echo "LỖI: hồ sơ sweep cần SWEEP_VUS. Dùng bench/sweep.sh thay vì gọi trực tiếp." >&2; exit 1; }
+PROFILE_TAG=""
+[ "$BENCH_PROFILE" = spec ] || PROFILE_TAG="-$BENCH_PROFILE"
+
+# k6 KHÔNG nạp biến môi trường của shell vào __ENV — đã kiểm chứng: cùng một
+# script, `BENCH_PROFILE=open k6 inspect` trả về shared-iterations còn
+# `k6 inspect -e BENCH_PROFILE=open` trả về constant-arrival-rate. Phải truyền
+# tường minh bằng -e, nếu không mọi hồ sơ đo sẽ âm thầm chạy về mặc định và ta
+# thu được ba bộ số giống hệt nhau mà tưởng là ba phép đo khác nhau.
+K6_ENV=(-e "BENCH_PROFILE=$BENCH_PROFILE")
+for v in SWEEP_VUS SWEEP_DURATION OPEN_RATE OPEN_DURATION OPEN_MAX_VUS LONG_DURATION; do
+  [ -n "${!v:-}" ] && K6_ENV+=(-e "$v=${!v}")
+done
+
 # Nơi chứa số liệu CPU/RAM thô của riêng lần chạy này (mốc cpu trước/sau +
 # chuỗi mẫu RAM của từng container). Bị xoá sạch ở trap EXIT.
 RES_DIR="$(mktemp -d)"
 SAMPLER_ON=0
-OUT="$RESULTS/$TOPIC-$MODE-run$RUN"
+OUT="$RESULTS/$TOPIC$PROFILE_TAG-$MODE-run$RUN"
 
 # Xoá sạch mọi tàn dư của ĐÚNG bộ tên file này (kể cả file .part dở dang) từ
 # một lần thử trước — nếu không, một lần chạy bị ngắt giữa chừng trước đó có
@@ -82,7 +110,7 @@ case "$TOPIC-$MODE" in
   *) echo "cấu hình không hợp lệ: $TOPIC-$MODE" >&2; exit 1 ;;
 esac
 
-echo "══ $TOPIC / $MODE / lần $RUN ══"
+echo "══ $TOPIC / $MODE / lần $RUN ══${BENCH_PROFILE:+   [hồ sơ: $BENCH_PROFILE]}"
 echo "   session_cache=$SESSION_CACHE query_cache=$QUERY_CACHE voucher=$VOUCHER index=$INDEX"
 
 # ── 2. Dựng lại api với đúng flag ────────────────────────────────────────────
@@ -193,7 +221,7 @@ cpu_snapshot "$RES_DIR/cpu-before"
 
 # ── 7. Chạy thật — xuất ra .part, KHÔNG PHẢI tên cuối cùng ──────────────────
 set +e
-k6 run --summary-export="$OUT.json.part" "$SCRIPT" >"$OUT.log" 2>&1
+k6 run "${K6_ENV[@]}" --summary-export="$OUT.json.part" "$SCRIPT" >"$OUT.log" 2>&1
 K6_EXIT=$?
 set -e
 if [ "$K6_EXIT" -ne 0 ]; then
@@ -251,6 +279,7 @@ fi
 cat > "$OUT-meta.json.part" <<EOF
 {
   "topic": "$TOPIC",
+  "profile": "$BENCH_PROFILE",
   "mode": "$MODE",
   "run": $RUN,
   "sessionCache": $SESSION_CACHE,

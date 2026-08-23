@@ -1,9 +1,9 @@
 import http from 'k6/http'
 import { check } from 'k6'
-import { sharedIterations } from './lib/options.js'
+import { topicOptions } from './lib/options.js'
 
 // Chủ đề #2 nhánh HTTP: 500 CCR / 20k request, limit=1000.
-export const options = sharedIterations(500, 20000)
+export const options = topicOptions({ vus: 500, iterations: 20000, openRate: 400 })
 
 const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 

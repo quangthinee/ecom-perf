@@ -1,12 +1,12 @@
 import http from 'k6/http'
 import { check } from 'k6'
-import { sharedIterations } from './lib/options.js'
+import { topicOptions } from './lib/options.js'
 import { uniqueToken } from './lib/data.js'
 
 // Chủ đề #5: 500 CCR / 20k request, mỗi iteration là MỘT USER KHÁC NHAU.
 // Nếu dùng lại token thì unique index user_vouchers sẽ chặn từ sớm và
 // hiện tượng oversell của chế độ Cơ bản không bao giờ lộ ra.
-export const options = sharedIterations(500, 20000)
+export const options = topicOptions({ vus: 500, iterations: 20000, openRate: 7000 })
 
 const BASE = __ENV.BASE_URL || 'http://localhost:18080'
 
