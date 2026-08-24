@@ -77,6 +77,13 @@ cpu_snapshot() {
 
 mem_sampler_start() {
   local svc
+  # BENCH_NO_SAMPLER=1 tắt hẳn việc lấy mẫu RAM. Tồn tại để đo được chính chi
+  # phí của sampler: chạy cùng một cấu hình có và không có nó rồi so, thay vì
+  # suy đoán xem 5 lần đọc /sys mỗi giây trong container có làm lệch kết quả
+  # hay không. Cột CPU vẫn đo bình thường (nó chỉ là hai lần đọc, không lấy mẫu).
+  if [ "${BENCH_NO_SAMPLER:-0}" = 1 ]; then
+    return 0
+  fi
   for svc in "${RESOURCE_SERVICES[@]}"; do
     docker compose exec -T -d "$svc" sh -c "$MEM_SAMPLER_SH" >/dev/null 2>&1 || true
   done

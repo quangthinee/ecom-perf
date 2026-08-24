@@ -29,6 +29,13 @@ echo "Quét bão hoà $TOPIC — mức tải: $VU_LEVELS (mỗi điểm $SWEEP_D
 START=$SECONDS
 for mode in $MODES; do
   for vus in $VU_LEVELS; do
+    # Bỏ qua điểm đã đo xong. Một lượt quét mất 15-20 phút và đã bị ngắt giữa
+    # chừng nhiều lần trong dự án này; không có bước này thì mỗi lần chạy lại
+    # là đo lại từ đầu.
+    if [ -f "bench/results/$TOPIC-sweep-$mode-run$vus-meta.json" ]; then
+      echo "── $TOPIC/$mode @ $vus VU — đã có, bỏ qua"
+      continue
+    fi
     echo
     echo "── $TOPIC/$mode @ $vus VU ──"
     SWEEP_VUS="$vus" bash bench/run.sh "$TOPIC" "$mode" "$vus"
